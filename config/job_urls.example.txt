@@ -1,0 +1,3 @@
+# Sample list of job application URLs (one per line)
+https://httpbin.org/forms/post
+https://example.com/careers/software-engineer
