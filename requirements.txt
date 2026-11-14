@@ -1,0 +1,7 @@
+playwright>=1.49.0
+browser-use>=0.1.30
+langchain>=0.3.0
+langchain-google-genai>=2.0.0
+langgraph>=0.2.0
+python-dotenv>=1.0.1
+pydantic>=2.9.0
