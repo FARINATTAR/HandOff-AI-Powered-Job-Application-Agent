@@ -1,0 +1,204 @@
+"""LangGraph state graph orchestrator connecting all application agent nodes."""
+
+from typing import Any, Dict, List, Optional
+from typing_extensions import TypedDict
+from langgraph.graph import StateGraph, START, END
+
+from agents.browser_agent import BrowserAgent
+from agents.dom_scanner import DOMScanner, FormField
+from agents.form_filler import FormFiller, FilledFieldRecord
+from agents.answer_generator import AnswerGenerator
+from agents.vision_agent import VisionAgent
+from utils.resume_loader import ResumeProfile, load_resume_profile
+
+
+class HandOffState(TypedDict, total=False):
+    """Execution state passed through the LangGraph workflow nodes."""
+    job_url: str
+    resume_path: Optional[str]
+    resume_file_path: Optional[str]
+    job_description: Optional[str]
+    browser_agent: Any  # BrowserAgent instance
+    page_title: str
+    screenshot_path: Optional[str]
+    detected_fields: List[Dict[str, Any]]
+    submit_button: Optional[Dict[str, Any]]
+    filled_fields: List[Dict[str, Any]]
+    unmapped_fields: List[Dict[str, Any]]
+    generated_answers: Dict[str, str]
+    user_approved: bool
+    status: str
+    error_message: Optional[str]
+
+
+def node_open_url(state: HandOffState) -> Dict[str, Any]:
+    """Node: Launch browser and navigate to the target job application URL."""
+    print(f"\n[node:open_url] Opening target URL: {state.get('job_url')}")
+    agent = state.get("browser_agent")
+    if not agent:
+        agent = BrowserAgent(headless=True)
+        agent.start()
+
+    title = agent.navigate(state["job_url"])
+    screenshot = agent.capture_screenshot("debug_screenshot.png")
+    return {
+        "browser_agent": agent,
+        "page_title": title,
+        "screenshot_path": screenshot,
+        "status": "page_opened",
+    }
+
+
+def node_scan_page(state: HandOffState) -> Dict[str, Any]:
+    """Node: Scan the page DOM for interactive form elements and submit button."""
+    agent: BrowserAgent = state["browser_agent"]
+    print("[node:scan_page] Scanning DOM for form fields...")
+    scanner = DOMScanner(agent.page)
+    fields = scanner.scan_form_fields()
+    submit_btn = scanner.find_submit_button()
+
+    return {
+        "detected_fields": [f.model_dump() for f in fields],
+        "submit_button": submit_btn.model_dump() if submit_btn else None,
+        "status": "page_scanned",
+    }
+
+
+def route_after_scan(state: HandOffState) -> str:
+    """Conditional edge: check if fields were detected or if vision fallback is needed."""
+    fields = state.get("detected_fields", [])
+    if not fields:
+        print("[route] No fields detected via DOM, routing to vision fallback.")
+        return "vision_fallback"
+    return "fill_form"
+
+
+def node_vision_fallback(state: HandOffState) -> Dict[str, Any]:
+    """Node: Execute Vision AI analysis from page screenshot if DOM detection was sparse."""
+    print("[node:vision_fallback] Performing vision analysis on screenshot...")
+    screenshot_path = state.get("screenshot_path", "debug_screenshot.png")
+    vision_agent = VisionAgent()
+    vision_fields = vision_agent.analyze_screenshot(screenshot_path)
+
+    dom_fields = [FormField(**f) for f in state.get("detected_fields", [])]
+    merged = VisionAgent.merge_fields(dom_fields, vision_fields)
+
+    return {
+        "detected_fields": [f.model_dump() for f in merged],
+        "status": "vision_fallback_applied",
+    }
+
+
+def node_fill_form(state: HandOffState) -> Dict[str, Any]:
+    """Node: Match and fill detected fields using the candidate resume profile."""
+    agent: BrowserAgent = state["browser_agent"]
+    profile = load_resume_profile(state.get("resume_path"))
+    raw_fields = [FormField(**f) for f in state.get("detected_fields", [])]
+
+    filler = FormFiller(agent.page, profile, resume_file_path=state.get("resume_file_path"))
+    result = filler.fill_all(raw_fields)
+
+    return {
+        "filled_fields": [r.model_dump() for r in result.filled_fields],
+        "unmapped_fields": [f.model_dump() for f in result.unmapped_fields],
+        "status": "fields_filled",
+    }
+
+
+def node_generate_answers(state: HandOffState) -> Dict[str, Any]:
+    """Node: Generate answers for subjective questions using LLM."""
+    unmapped = [FormField(**f) for f in state.get("unmapped_fields", [])]
+    if not unmapped:
+        return {"generated_answers": {}, "status": "answers_skipped"}
+
+    agent: BrowserAgent = state["browser_agent"]
+    profile = load_resume_profile(state.get("resume_path"))
+    generator = AnswerGenerator()
+    answers = generator.generate_answers_for_fields(
+        unmapped, profile, job_description=state.get("job_description")
+    )
+
+    # Fill generated answers into their respective page inputs
+    for selector, text in answers.items():
+        try:
+            agent.page.fill(selector, text)
+            print(f"[node:generate_answers] Injected AI answer into '{selector}'")
+        except Exception as e:
+            print(f"[node:generate_answers] Could not inject answer into '{selector}': {e}")
+
+    return {
+        "generated_answers": answers,
+        "status": "answers_generated",
+    }
+
+
+def node_review(state: HandOffState) -> Dict[str, Any]:
+    """Node: Check user review status before submission."""
+    approved = state.get("user_approved", True)
+    print(f"[node:review] Application review status: {'APPROVED' if approved else 'PENDING/REJECTED'}")
+    return {"status": "reviewed"}
+
+
+def route_after_review(state: HandOffState) -> str:
+    """Conditional edge: proceed to submit if approved."""
+    if state.get("user_approved", False):
+        return "submit_application"
+    return "end_without_submit"
+
+
+def node_submit(state: HandOffState) -> Dict[str, Any]:
+    """Node: Submit the job application via detected submit button."""
+    submit_btn = state.get("submit_button")
+    agent: BrowserAgent = state["browser_agent"]
+
+    if submit_btn and agent.page:
+        selector = submit_btn.get("selector")
+        print(f"[node:submit] Clicking submit button: {selector}")
+        try:
+            agent.page.click(selector)
+            return {"status": "submitted"}
+        except Exception as e:
+            print(f"[node:submit] Submit click error: {e}")
+            return {"status": "submit_failed", "error_message": str(e)}
+
+    return {"status": "submit_skipped_no_button"}
+
+
+def build_application_workflow():
+    """Build and compile the LangGraph state graph for HandOff."""
+    builder = StateGraph(HandOffState)
+
+    # Add nodes
+    builder.add_node("open_url", node_open_url)
+    builder.add_node("scan_page", node_scan_page)
+    builder.add_node("vision_fallback", node_vision_fallback)
+    builder.add_node("fill_form", node_fill_form)
+    builder.add_node("generate_answers", node_generate_answers)
+    builder.add_node("review", node_review)
+    builder.add_node("submit_application", node_submit)
+
+    # Add edges
+    builder.add_edge(START, "open_url")
+    builder.add_edge("open_url", "scan_page")
+    builder.add_conditional_edges(
+        "scan_page",
+        route_after_scan,
+        {
+            "vision_fallback": "vision_fallback",
+            "fill_form": "fill_form",
+        },
+    )
+    builder.add_edge("vision_fallback", "fill_form")
+    builder.add_edge("fill_form", "generate_answers")
+    builder.add_edge("generate_answers", "review")
+    builder.add_conditional_edges(
+        "review",
+        route_after_review,
+        {
+            "submit_application": "submit_application",
+            "end_without_submit": END,
+        },
+    )
+    builder.add_edge("submit_application", END)
+
+    return builder.compile()
