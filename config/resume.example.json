@@ -1,0 +1,44 @@
+{
+  "personal": {
+    "first_name": "John",
+    "last_name": "Doe",
+    "email": "john.doe@example.com",
+    "phone": "+1-555-0123",
+    "location": "San Francisco, CA",
+    "linkedin": "https://linkedin.com/in/johndoe",
+    "github": "https://github.com/johndoe",
+    "portfolio": "https://johndoe.dev"
+  },
+  "summary": "Full Stack Engineer specializing in web automation and AI agent systems.",
+  "experience": [
+    {
+      "title": "Software Engineer",
+      "company": "Tech Corp",
+      "duration": "2023 - Present",
+      "description": "Built automated testing pipelines and backend microservices."
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.S. in Computer Science",
+      "institution": "State University",
+      "year": "2023"
+    }
+  ],
+  "skills": [
+    "Python",
+    "Playwright",
+    "LangChain",
+    "JavaScript",
+    "Git",
+    "REST APIs"
+  ],
+  "projects": [
+    {
+      "name": "HandOff",
+      "tech": "Python, Playwright, LangGraph, Gemini API",
+      "description": "Autonomous browser agent that fills job applications with human-in-the-loop review."
+    }
+  ],
+  "certifications": []
+}
