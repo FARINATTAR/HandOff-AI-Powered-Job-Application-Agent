@@ -1,0 +1,106 @@
+"""LLM-powered answer generator for open-ended job application questions."""
+
+import os
+from typing import Dict, List, Optional
+from dotenv import load_dotenv
+from agents.dom_scanner import FormField
+from utils.resume_loader import ResumeProfile
+
+load_dotenv()
+
+
+class AnswerGenerator:
+    """Generates concise, tailored responses for application questions using Gemini."""
+
+    def __init__(self, api_key: Optional[str] = None, model_name: str = "gemini-2.5-flash"):
+        self.api_key = api_key or os.getenv("GEMINI_API_KEY")
+        self.model_name = model_name
+        self.client = None
+
+        if self.api_key and self.api_key.strip():
+            try:
+                from google import genai
+                self.client = genai.Client(api_key=self.api_key)
+            except Exception as e:
+                print(f"[answer_generator] Warning initializing Gemini client: {e}")
+
+    def build_system_context(self, profile: ResumeProfile, job_description: Optional[str] = None) -> str:
+        """Create a concise profile and JD context string for the prompt."""
+        skills_str = ", ".join(profile.skills[:10]) if profile.skills else "Software Engineering"
+        summary = profile.summary or f"{profile.personal.full_name} is an experienced professional in software engineering."
+        recent_role = ""
+        if profile.experience:
+            r = profile.experience[0]
+            recent_role = f"Recent role: {r.title} at {r.company}. {r.description or ''}"
+
+        context = (
+            f"Candidate Name: {profile.personal.full_name}\n"
+            f"Summary: {summary}\n"
+            f"Key Skills: {skills_str}\n"
+            f"{recent_role}\n"
+        )
+        if job_description:
+            context += f"\nTarget Job Context: {job_description[:500]}\n"
+        return context
+
+    def generate_answer(self, question: str, profile: ResumeProfile, job_description: Optional[str] = None) -> str:
+        """Generate a focused, tailored answer to a single question."""
+        context = self.build_system_context(profile, job_description)
+
+        if not self.client:
+            # Deterministic fallback when Gemini API key is not configured
+            return (
+                f"With my background in {', '.join(profile.skills[:3]) if profile.skills else 'software development'}, "
+                f"I am eager to contribute my technical experience to deliver high-impact results."
+            )
+
+        prompt = (
+            "You are assisting a candidate in completing a job application.\n"
+            f"{context}\n"
+            f"Question: {question}\n\n"
+            "Requirements for the answer:\n"
+            "- Write in the first person ('I', 'my') representing the candidate.\n"
+            "- Keep it strictly professional, concise, and between 2 to 3 sentences.\n"
+            "- Directly reference the candidate's actual skills or experience.\n"
+            "- Do NOT include bullet points, markdown quotes, greetings, or sign-offs.\n"
+            "- Return only the plain response text."
+        )
+
+        try:
+            response = self.client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+            )
+            text = (response.text or "").strip()
+            # Clean up any residual markdown wraps
+            if text.startswith('"') and text.endswith('"'):
+                text = text[1:-1].strip()
+            return text
+        except Exception as e:
+            print(f"[answer_generator] Gemini API error: {e}. Using structured fallback.")
+            return (
+                f"With my background in {', '.join(profile.skills[:3]) if profile.skills else 'engineering'}, "
+                f"I am excited to apply my skills to solve challenging problems and drive impact."
+            )
+
+    def generate_answers_for_fields(
+        self,
+        unmapped_fields: List[FormField],
+        profile: ResumeProfile,
+        job_description: Optional[str] = None
+    ) -> Dict[str, str]:
+        """Generate answers for open-ended text and textarea questions."""
+        answers: Dict[str, str] = {}
+
+        for field in unmapped_fields:
+            # We target textareas and text fields that look like subjective questions
+            if field.field_type in ["textarea", "text"]:
+                label_or_name = field.label or field.name or field.placeholder
+                if not label_or_name:
+                    continue
+
+                print(f"[answer_generator] Generating answer for question: '{label_or_name}'")
+                ans = self.generate_answer(label_or_name, profile, job_description)
+                answers[field.selector] = ans
+
+        return answers
