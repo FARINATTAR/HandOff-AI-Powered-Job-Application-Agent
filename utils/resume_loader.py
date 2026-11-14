@@ -78,3 +78,4 @@ if __name__ == "__main__":
     print("Full Name:", profile.personal.full_name)
     print("Email:", profile.personal.email)
     print("Skills Count:", len(profile.skills))
+

@@ -17,3 +17,4 @@ def test_resume_loader_example():
 
 if __name__ == "__main__":
     test_resume_loader_example()
+

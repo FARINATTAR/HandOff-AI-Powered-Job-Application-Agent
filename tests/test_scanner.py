@@ -94,3 +94,4 @@ def test_dom_scanner_detection():
 
 if __name__ == "__main__":
     test_dom_scanner_detection()
+

@@ -152,3 +152,4 @@ class DOMScanner:
             print(f"[dom_scanner] Found submit button: '{btn.label}' (selector: {btn.selector})")
             return btn
         return None
+
