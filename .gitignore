@@ -1,0 +1,42 @@
+# Virtual environment
+venv/
+.venv/
+env/
+ENV/
+
+# Python cache & build
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Playwright & browser agent artifacts
+debug_screenshot*.png
+screenshots/
+videos/
+traces/
+.cache/
+
+# Internal planning & research docs
+SmartApply_*.md
+*Research_Report.md
+*Checklist.md
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temp files
+*.log
+tmp/
+scratch/
