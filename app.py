@@ -59,6 +59,36 @@ def get_profile():
         return {"error": str(e), "personal": None}
 
 
+class ProfileUpdateRequest(BaseModel):
+    current_ctc: Optional[str] = None
+    expected_ctc: Optional[str] = None
+    notice_period: Optional[str] = None
+    location: Optional[str] = None
+    city: Optional[str] = None
+    current_company: Optional[str] = None
+    total_experience_years: Optional[str] = None
+
+
+@app.post("/api/resume/update")
+def update_profile(req: ProfileUpdateRequest):
+    """Update custom candidate preferences like CTC, Notice Period, and Location."""
+    try:
+        profile = load_resume_profile()
+        p = profile.personal
+        update_data = req.model_dump(exclude_unset=True)
+        for field, val in update_data.items():
+            if hasattr(p, field) and val is not None:
+                setattr(p, field, val)
+
+        os.makedirs("config", exist_ok=True)
+        with open("config/resume.json", "w", encoding="utf-8") as f:
+            json.dump(profile.model_dump(), f, indent=2)
+
+        return {"success": True, "profile": profile.model_dump()}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
 @app.post("/api/resume/upload")
 async def upload_resume(file: UploadFile = File(...)):
     """Upload and parse any resume document (PDF, DOCX, LaTeX, TXT)."""
@@ -141,14 +171,10 @@ def submit_application(req: ApplySubmitRequest):
 
 @app.post("/api/apply/skip")
 def skip_application(req: ApplySubmitRequest):
-    """Skip application and close browser session."""
+    """Skip application and record in history without closing browser abruptly."""
     session = active_sessions.get(req.session_id)
     if not session:
         return {"success": True, "status": "skipped"}
-
-    agent = session.get("browser_agent")
-    if agent:
-        agent.close()
 
     history_mgr.record(
         job_url=session.get("job_url", ""),
@@ -157,8 +183,19 @@ def skip_application(req: ApplySubmitRequest):
         fields_filled_count=len(session.get("filled_fields", [])),
         ai_answers_count=len(session.get("generated_answers", {})),
     )
-    del active_sessions[req.session_id]
     return {"success": True, "status": "skipped"}
+
+
+@app.post("/api/apply/close")
+def close_application_browser(req: ApplySubmitRequest):
+    """Explicitly close the browser instance for an active session."""
+    session = active_sessions.get(req.session_id)
+    if session:
+        agent = session.get("browser_agent")
+        if agent:
+            agent.close()
+        del active_sessions[req.session_id]
+    return {"success": True}
 
 
 @app.get("/api/history")
