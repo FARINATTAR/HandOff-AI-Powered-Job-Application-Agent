@@ -21,6 +21,7 @@
       <li class="nav-item active" data-tab="tab-apply">Apply</li>
       <li class="nav-item" data-tab="tab-resume">Profile</li>
       <li class="nav-item" data-tab="tab-batch">Batch</li>
+      <li class="nav-item" data-tab="tab-history">History</li>
       <li class="nav-item" data-tab="tab-test">Tests</li>
     </ul>
 
@@ -116,7 +117,23 @@
       </div>
     </section>
 
-    <!-- Tab 4: Test Sandbox -->
+    <!-- Tab 4: Application History -->
+    <section id="tab-history" class="tab-pane">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+        <h1 class="page-title">Application History</h1>
+        <button id="btn-clear-history" class="btn btn-secondary" style="font-size: 12px; padding: 6px 12px;">Clear History</button>
+      </div>
+      <p class="page-desc">Track all submitted, skipped, and processed job applications with timestamp and field audit counts.</p>
+
+      <div class="card">
+        <h2 class="card-title">Recent Activity</h2>
+        <div id="history-container">
+          <p style="color: var(--text-tertiary);">Loading history...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 5: Test Sandbox -->
     <section id="tab-test" class="tab-pane">
       <h1 class="page-title">Test Suite</h1>
       <p class="page-desc">Run all automated tests to verify agent components — browser, DOM scanner, form filler, answer generator, vision, workflow, and batch runner.</p>
