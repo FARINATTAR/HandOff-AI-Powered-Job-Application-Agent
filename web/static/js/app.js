@@ -15,6 +15,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (item.dataset.tab === "tab-resume") {
         fetchProfile();
       }
+      if (item.dataset.tab === "tab-history") {
+        fetchHistory();
+      }
     });
   });
 
@@ -200,7 +203,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("btn-skip").addEventListener("click", () => {
+  document.getElementById("btn-skip").addEventListener("click", async () => {
+    if (currentJobSession) {
+      try {
+        await fetch("/api/apply/skip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: currentJobSession.session_id }),
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
     reviewCard.style.display = "none";
     applyConsole.innerText += `[agent] Application skipped.\n`;
   });
@@ -275,4 +289,52 @@ document.addEventListener("DOMContentLoaded", () => {
       testResultsBox.innerText += `[test] Error: ${err.message}\n`;
     }
   });
+
+  // History Fetcher & Clear
+  async function fetchHistory() {
+    const container = document.getElementById("history-container");
+    try {
+      const res = await fetch("/api/history");
+      const records = await res.json();
+      if (!records || records.length === 0) {
+        container.innerHTML = '<p style="color: var(--text-tertiary);">No applications recorded yet.</p>';
+        return;
+      }
+      container.innerHTML = `
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          ${records.map(r => {
+            const statusClass = r.status === 'submitted' ? 'tag-success' : (r.status === 'skipped' ? 'tag-warning' : 'tag-danger');
+            return `
+              <div style="border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; background: var(--bg);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <div>
+                    <span style="font-weight: 600; font-size: 14px;">${r.company}</span>
+                    <span style="color: var(--text-tertiary); font-size: 13px; margin-left: 6px;">${r.role}</span>
+                  </div>
+                  <span class="tag ${statusClass}">${r.status}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-tertiary);">
+                  <span>${r.timestamp}</span>
+                  <span>Filled: ${r.fields_filled_count} | AI Answers: ${r.ai_answers_count}</span>
+                  <a href="${r.job_url}" target="_blank" style="color: var(--accent); text-decoration: none;">View Job</a>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } catch (err) {
+      container.innerHTML = `<p style="color: var(--danger);">Failed to load history: ${err.message}</p>`;
+    }
+  }
+
+  const btnClearHistory = document.getElementById("btn-clear-history");
+  if (btnClearHistory) {
+    btnClearHistory.addEventListener("click", async () => {
+      if (confirm("Clear all application history?")) {
+        await fetch("/api/history", { method: "DELETE" });
+        fetchHistory();
+      }
+    });
+  }
 });
