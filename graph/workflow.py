@@ -1,5 +1,6 @@
 """LangGraph state graph orchestrator connecting all application agent nodes."""
 
+import os
 from typing import Any, Dict, List, Optional
 from typing_extensions import TypedDict
 from langgraph.graph import StateGraph, START, END
@@ -20,6 +21,7 @@ class HandOffState(TypedDict, total=False):
     resume_file_path: Optional[str]
     job_description: Optional[str]
     company: Optional[str]
+    headless: Optional[bool]
     browser_agent: Any  # BrowserAgent instance
     page_title: str
     screenshot_path: Optional[str]
@@ -38,7 +40,8 @@ def node_open_url(state: HandOffState) -> Dict[str, Any]:
     print(f"\n[node:open_url] Opening target URL: {state.get('job_url')}")
     agent = state.get("browser_agent")
     if not agent:
-        agent = BrowserAgent(headless=True)
+        headless_mode = state.get("headless", False)
+        agent = BrowserAgent(headless=headless_mode)
         agent.start()
 
     title = agent.navigate(state["job_url"])
@@ -114,7 +117,16 @@ def node_fill_form(state: HandOffState) -> Dict[str, Any]:
     profile = load_resume_profile(state.get("resume_path"))
     raw_fields = [FormField(**f) for f in state.get("detected_fields", [])]
 
-    filler = FormFiller(agent.page, profile, resume_file_path=state.get("resume_file_path"))
+    # Auto-discover resume file for file upload inputs if not specified
+    resume_file = state.get("resume_file_path")
+    if not resume_file and os.path.exists("uploads"):
+        files = [os.path.join("uploads", f) for f in os.listdir("uploads") if f.lower().endswith((".pdf", ".docx", ".txt"))]
+        if files:
+            files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
+            resume_file = os.path.abspath(files[0])
+            print(f"[node:fill_form] Auto-attached uploaded resume file: {resume_file}")
+
+    filler = FormFiller(agent.page, profile, resume_file_path=resume_file)
     result = filler.fill_all(raw_fields)
 
     return {
