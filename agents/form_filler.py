@@ -75,8 +75,62 @@ class FormFiller:
         if any(token in text_tokens for token in ["portfolio", "website", "url", "personal site"]) and p.portfolio:
             return ("portfolio", p.portfolio)
 
-        # Location / Address / City
-        if any(token in text_tokens for token in ["location", "city", "address"]) and p.location:
+        # Expected CTC / Salary
+        if any(token in text_tokens for token in ["expected ctc", "expected salary", "desired salary", "salary expectation", "ectc"]):
+            if p.expected_ctc:
+                return ("expected_ctc", p.expected_ctc)
+            return None
+
+        # Current CTC / Salary
+        if any(token in text_tokens for token in ["current ctc", "current salary", "present salary", "present ctc", "ctc", "compensation"]):
+            if p.current_ctc:
+                return ("current_ctc", p.current_ctc)
+            return None
+
+        # Notice Period
+        if any(token in text_tokens for token in ["notice period", "notice", "availability to join", "how soon can you join", "joining time"]):
+            return ("notice_period", p.notice_period or "Immediate")
+
+        # City
+        if "city" in text_tokens:
+            city_val = p.city or p.location
+            if city_val:
+                return ("city", city_val)
+
+        # State
+        if "state" in text_tokens and p.state:
+            return ("state", p.state)
+
+        # Country
+        if "country" in text_tokens and p.country:
+            return ("country", p.country)
+
+        # Pincode / Zip
+        if any(token in text_tokens for token in ["pincode", "postal code", "zip code", "zip"]) and p.pincode:
+            return ("pincode", p.pincode)
+
+        # Address / Street
+        if any(token in text_tokens for token in ["address", "street", "residence", "residential address"]):
+            addr_val = p.location or p.city
+            if addr_val:
+                return ("address", addr_val)
+
+        # Current Company
+        if any(token in text_tokens for token in ["current company", "current employer", "present employer", "current organization"]):
+            comp_val = p.current_company or (self.profile.experience[0].company if self.profile.experience else None)
+            if comp_val:
+                return ("current_company", comp_val)
+
+        # Years of Experience
+        if any(token in text_tokens for token in ["years of experience", "total experience", "relevant experience", "experience in years"]):
+            exp_val = p.total_experience_years
+            if not exp_val and self.profile.experience:
+                exp_val = str(len(self.profile.experience))
+            if exp_val:
+                return ("total_experience", exp_val)
+
+        # Location / Address / City general
+        if any(token in text_tokens for token in ["location", "current location"]) and p.location:
             return ("location", p.location)
 
         # Resume file upload
