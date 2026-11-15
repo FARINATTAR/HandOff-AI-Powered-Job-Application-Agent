@@ -50,6 +50,13 @@
           <textarea id="input-job-desc" class="form-textarea" rows="3" placeholder="Paste key requirements or role summary here..."></textarea>
         </div>
 
+        <div class="form-group" style="display: flex; align-items: center; gap: 8px; margin-bottom: 20px;">
+          <input type="checkbox" id="check-show-browser" checked style="cursor: pointer; width: 16px; height: 16px;">
+          <label for="check-show-browser" style="font-size: 13.5px; color: var(--text); cursor: pointer; user-select: none;">
+            Show live browser window while agent fills the form
+          </label>
+        </div>
+
         <div class="action-row">
           <button id="btn-start-agent" class="btn btn-primary">Start Agent</button>
           <span id="agent-spinner" class="spinner-text" style="display: none;">Running agent...</span>

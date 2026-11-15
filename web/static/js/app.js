@@ -128,6 +128,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    const checkShowBrowser = document.getElementById("check-show-browser");
+    const isHeadless = checkShowBrowser ? !checkShowBrowser.checked : false;
+
     applyConsole.innerText = `[agent] Starting application for: ${jobUrl}\n`;
     reviewCard.style.display = "none";
     agentSpinner.style.display = "inline";
@@ -137,7 +140,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await fetch("/api/apply/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: jobUrl, job_description: jobDesc }),
+        body: JSON.stringify({ url: jobUrl, job_description: jobDesc, headless: isHeadless }),
       });
       const data = await res.json();
       agentSpinner.style.display = "none";
