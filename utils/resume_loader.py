@@ -12,6 +12,15 @@ class PersonalInfo(BaseModel):
     email: str = Field(..., description="Candidate email address")
     phone: str = Field(..., description="Candidate phone number")
     location: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = "India"
+    pincode: Optional[str] = None
+    current_company: Optional[str] = None
+    total_experience_years: Optional[str] = None
+    current_ctc: Optional[str] = None
+    expected_ctc: Optional[str] = None
+    notice_period: Optional[str] = "Immediate"
     linkedin: Optional[str] = None
     github: Optional[str] = None
     portfolio: Optional[str] = None
