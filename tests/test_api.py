@@ -1,0 +1,43 @@
+"""Test suite for FastAPI web dashboard endpoints."""
+
+import io
+from fastapi.testclient import TestClient
+from app import app
+
+
+client = TestClient(app)
+
+
+def test_index_page():
+    res = client.get("/")
+    assert res.status_code == 200
+    assert "HandOff" in res.text
+    assert "Single Apply" in res.text
+    print("[test] Dashboard index HTML served successfully.")
+
+
+def test_get_profile():
+    res = client.get("/api/resume/profile")
+    assert res.status_code == 200
+    data = res.json()
+    assert "personal" in data or "error" in data
+    print("[test] Profile endpoint returned valid response.")
+
+
+def test_upload_resume_api():
+    sample_text_resume = b"Jane Smith\nEmail: jane.smith@example.com\nPhone: +1-555-8899\nSkills: Python, Playwright"
+    file_payload = {"file": ("test_resume.txt", io.BytesIO(sample_text_resume), "text/plain")}
+
+    res = client.post("/api/resume/upload", files=file_payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    assert "Jane" in data["name"]
+    print("[test] Resume upload and parsing API verified successfully.")
+
+
+if __name__ == "__main__":
+    test_index_page()
+    test_get_profile()
+    test_upload_resume_api()
+

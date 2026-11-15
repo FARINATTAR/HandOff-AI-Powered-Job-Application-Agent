@@ -1,0 +1,155 @@
+"""FastAPI web server delivering the HandOff interactive web dashboard."""
+
+import json
+import os
+import subprocess
+import sys
+import uuid
+from typing import Any, Dict, List, Optional
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from graph.workflow import build_application_workflow, HandOffState, node_submit
+from utils.resume_loader import load_resume_profile
+from utils.resume_parser import parse_and_save_resume
+from utils.batch_runner import run_batch
+
+app = FastAPI(title="HandOff Web Dashboard", description="AI-Powered Autonomous Job Application Agent")
+
+# Mount static assets
+app.mount("/static", StaticFiles(directory="web/static"), name="static")
+
+# In-memory session store for active reviews
+active_sessions: Dict[str, Dict[str, Any]] = {}
+
+
+class ApplyStartRequest(BaseModel):
+    url: str
+    job_description: Optional[str] = None
+
+
+class ApplySubmitRequest(BaseModel):
+    session_id: str
+
+
+class BatchStartRequest(BaseModel):
+    urls: List[str]
+
+
+@app.get("/", response_class=HTMLResponse)
+def get_index():
+    """Serve the primary dashboard interface."""
+    template_path = os.path.join("web", "templates", "index.html")
+    with open(template_path, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+@app.get("/api/resume/profile")
+def get_profile():
+    """Retrieve the active candidate profile."""
+    try:
+        profile = load_resume_profile()
+        return profile.model_dump()
+    except Exception as e:
+        return {"error": str(e), "personal": None}
+
+
+@app.post("/api/resume/upload")
+async def upload_resume(file: UploadFile = File(...)):
+    """Upload and parse any resume document (PDF, DOCX, LaTeX, TXT)."""
+    upload_dir = "uploads"
+    os.makedirs(upload_dir, exist_ok=True)
+    temp_path = os.path.join(upload_dir, file.filename)
+
+    with open(temp_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+
+    try:
+        profile = parse_and_save_resume(temp_path, "config/resume.json")
+        return {
+            "success": True,
+            "name": profile.personal.full_name,
+            "skills_count": len(profile.skills),
+            "profile": profile.model_dump(),
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@app.post("/api/apply/start")
+def start_application(req: ApplyStartRequest):
+    """Execute application agent on a target URL and pause at review gate."""
+    workflow = build_application_workflow()
+    state: HandOffState = {
+        "job_url": req.url,
+        "job_description": req.job_description,
+        "user_approved": False,
+    }
+
+    try:
+        final_state = workflow.invoke(state)
+        session_id = str(uuid.uuid4())
+        active_sessions[session_id] = final_state
+
+        return {
+            "success": True,
+            "session_id": session_id,
+            "page_title": final_state.get("page_title", "Untitled Form"),
+            "filled_fields": final_state.get("filled_fields", []),
+            "generated_answers": final_state.get("generated_answers", {}),
+            "status": final_state.get("status", "reviewed"),
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@app.post("/api/apply/submit")
+def submit_application(req: ApplySubmitRequest):
+    """Submit application for an approved session."""
+    session = active_sessions.get(req.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Active application session not found")
+
+    try:
+        submit_result = node_submit(session)
+        agent = session.get("browser_agent")
+        if agent:
+            agent.close()
+        del active_sessions[req.session_id]
+        return {"success": True, "status": submit_result.get("status", "submitted")}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+@app.post("/api/batch/start")
+def start_batch(req: BatchStartRequest):
+    """Execute batch applications across a list of URLs."""
+    try:
+        summary = run_batch(urls=req.urls, auto_approve=True, headless=True)
+        return summary.model_dump()
+    except Exception as e:
+        return {"error": str(e), "total": len(req.urls), "submitted": 0, "skipped": 0, "failed": len(req.urls)}
+
+
+@app.post("/api/test/run")
+def run_test_suite():
+    """Trigger the unified test suite runner."""
+    python_bin = sys.executable
+    result = subprocess.run(
+        [python_bin, "run_all_tests.py"],
+        capture_output=True,
+        text=True,
+    )
+    return {"output": result.stdout or result.stderr}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    print("\n" + "=" * 60)
+    print("🚀 HandOff Web Dashboard starting on: http://localhost:8000")
+    print("=" * 60)
+    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=True)
+
