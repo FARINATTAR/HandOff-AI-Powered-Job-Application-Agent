@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HandOff — Autonomous AI Job Application Agent</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <span class="brand-name">HandOff</span>
+        <span class="brand-badge">Agentic AI</span>
+      </div>
+    </div>
+
+    <ul class="nav-links">
+      <li class="nav-item active" data-tab="tab-apply">
+        <span>🎯</span> Single Apply
+      </li>
+      <li class="nav-item" data-tab="tab-resume">
+        <span>📄</span> Candidate Profile
+      </li>
+      <li class="nav-item" data-tab="tab-batch">
+        <span>⚡</span> Batch Runner
+      </li>
+      <li class="nav-item" data-tab="tab-test">
+        <span>🧪</span> Test Sandbox
+      </li>
+    </ul>
+
+    <div style="margin-top: auto; font-size: 12px; color: var(--text-muted); text-align: center;">
+      Built with Playwright & LangGraph
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-wrapper">
+
+    <!-- Tab 1: Single Job Application -->
+    <section id="tab-apply" class="tab-pane active">
+      <h1 class="header-title">Apply to Job Posting</h1>
+      <p class="header-desc">Enter any hiring portal URL. The agent scans the form, fills personal details, generates tailored answers, and pauses for your approval.</p>
+
+      <div class="card">
+        <h2 class="card-title"><span>🔗</span> Target Job Details</h2>
+        <div class="form-group">
+          <label class="form-label" for="input-job-url">Job Posting URL (Greenhouse, Lever, Workday, etc.)</label>
+          <input type="url" id="input-job-url" class="form-input" placeholder="https://boards.greenhouse.io/example/jobs/12345" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-job-desc">Job Description / Requirements (Optional for tailored LLM answers)</label>
+          <textarea id="input-job-desc" class="form-textarea" rows="3" placeholder="Paste key requirements or role summary here..."></textarea>
+        </div>
+
+        <div style="display: flex; gap: 12px; align-items: center;">
+          <button id="btn-start-agent" class="btn btn-primary">🚀 Launch Application Agent</button>
+          <span id="agent-spinner" style="display: none; color: var(--accent-primary); font-size: 14px;">Running agent in background...</span>
+        </div>
+      </div>
+
+      <!-- Live Execution & Review Panel -->
+      <div id="review-card" class="card" style="display: none;">
+        <h2 class="card-title"><span>📋</span> Review & Approval Gate</h2>
+        <div id="review-content"></div>
+        <div style="display: flex; gap: 12px; margin-top: 20px;">
+          <button id="btn-approve" class="btn btn-success">✓ Approve & Submit</button>
+          <button id="btn-skip" class="btn btn-danger">✕ Skip Application</button>
+        </div>
+      </div>
+
+      <!-- Execution Console Log -->
+      <div class="card">
+        <h2 class="card-title"><span>💻</span> Agent Live Logs</h2>
+        <div id="apply-console" class="console-box">[agent] Ready. Enter a job URL above to begin.</div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Candidate Resume Profile -->
+    <section id="tab-resume" class="tab-pane">
+      <h1 class="header-title">Candidate Profile & Resume Parser</h1>
+      <p class="header-desc">Drop your resume file in PDF, DOCX, LaTeX, or Markdown. HandOff parses your details automatically.</p>
+
+      <div class="card">
+        <h2 class="card-title"><span>📤</span> Upload Resume File</h2>
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-icon">📁</div>
+          <p><strong>Click or Drag & Drop your Resume</strong></p>
+          <p style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">Supports .pdf, .docx, .tex, .md, .txt</p>
+          <input type="file" id="file-input" style="display: none;" accept=".pdf,.docx,.tex,.md,.txt">
+        </div>
+        <div id="upload-status" style="margin-top: 12px; font-size: 13px;"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>👤</span> Extracted Profile Preview</h2>
+        <div id="profile-preview">
+          <p style="color: var(--text-muted);">Loading profile...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Batch Runner -->
+    <section id="tab-batch" class="tab-pane">
+      <h1 class="header-title">Batch Job Applications</h1>
+      <p class="header-desc">Apply across multiple job postings sequentially with automated fault isolation.</p>
+
+      <div class="card">
+        <h2 class="card-title"><span>📋</span> Job URLs Queue</h2>
+        <div class="form-group">
+          <label class="form-label" for="batch-urls-input">Enter one URL per line</label>
+          <textarea id="batch-urls-input" class="form-textarea" rows="6" placeholder="https://boards.greenhouse.io/job1&#10;https://jobs.lever.co/job2"></textarea>
+        </div>
+
+        <button id="btn-start-batch" class="btn btn-primary">⚡ Run Batch Applications</button>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>📊</span> Batch Results</h2>
+        <div id="batch-summary-content" style="color: var(--text-muted);">No batch run active.</div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Test Sandbox -->
+    <section id="tab-test" class="tab-pane">
+      <h1 class="header-title">Quick Sandbox Test</h1>
+      <p class="header-desc">Run a one-click automated dry run against local mock forms to verify agent workflows.</p>
+
+      <div class="card">
+        <h2 class="card-title"><span>🧪</span> 1-Click Verification</h2>
+        <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 16px;">
+          Runs all 13 test suites (Playwright browser, DOM scanner, rule-based filler, Gemini LLM, Vision fallback, LangGraph, batch runner).
+        </p>
+        <button id="btn-run-tests" class="btn btn-secondary">▶ Run Test Suite</button>
+        <div id="test-results-box" class="console-box" style="margin-top: 16px; display: none;"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
