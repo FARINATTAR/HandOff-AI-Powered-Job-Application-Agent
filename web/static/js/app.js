@@ -25,33 +25,33 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await fetch("/api/resume/profile");
       const data = await res.json();
       if (!data.personal) {
-        preview.innerHTML = "<p style='color: var(--text-muted);'>No resume uploaded yet. Drop a PDF/DOCX file above!</p>";
+        preview.innerHTML = '<p style="color: var(--text-tertiary);">No resume uploaded yet. Drop a file above to get started.</p>';
         return;
       }
       const p = data.personal;
       preview.innerHTML = `
         <div class="grid-2">
           <div>
-            <p style="font-size: 13px; color: var(--text-muted);">Candidate Name</p>
-            <p style="font-size: 16px; font-weight: 600;">${p.first_name} ${p.last_name}</p>
+            <p class="profile-field-label">Name</p>
+            <p class="profile-field-value">${p.first_name} ${p.last_name}</p>
           </div>
           <div>
-            <p style="font-size: 13px; color: var(--text-muted);">Email Address</p>
-            <p style="font-size: 15px;">${p.email}</p>
+            <p class="profile-field-label">Email</p>
+            <p class="profile-field-value">${p.email}</p>
           </div>
           <div>
-            <p style="font-size: 13px; color: var(--text-muted);">Phone Number</p>
-            <p style="font-size: 15px;">${p.phone || 'N/A'}</p>
+            <p class="profile-field-label">Phone</p>
+            <p class="profile-field-value">${p.phone || 'N/A'}</p>
           </div>
           <div>
-            <p style="font-size: 13px; color: var(--text-muted);">LinkedIn</p>
-            <p style="font-size: 14px;">${p.linkedin ? `<a href="${p.linkedin}" target="_blank" style="color: #818cf8;">Profile</a>` : 'N/A'}</p>
+            <p class="profile-field-label">LinkedIn</p>
+            <p class="profile-field-value">${p.linkedin ? `<a href="${p.linkedin}" target="_blank" style="color: var(--accent);">${p.linkedin}</a>` : 'N/A'}</p>
           </div>
         </div>
         <div style="margin-top: 20px;">
-          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">Detected Skills</p>
+          <p class="profile-field-label" style="margin-bottom: 8px;">Skills</p>
           <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-            ${(data.skills || []).map(s => `<span class="badge badge-info">${s}</span>`).join('')}
+            ${(data.skills || []).map(s => `<span class="tag tag-accent">${s}</span>`).join('')}
           </div>
         </div>
       `;
@@ -60,7 +60,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Resume Dropzone & Upload
+  // Resume Dropzone and Upload
   const dropzone = document.getElementById("dropzone");
   const fileInput = document.getElementById("file-input");
   const uploadStatus = document.getElementById("upload-status");
@@ -86,7 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   async function uploadFile(file) {
-    uploadStatus.innerHTML = `<span style="color: var(--accent-primary);">Uploading & parsing ${file.name}...</span>`;
+    uploadStatus.innerHTML = `<span style="color: var(--accent);">Uploading ${file.name}...</span>`;
     const formData = new FormData();
     formData.append("file", file);
 
@@ -97,7 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const result = await res.json();
       if (result.success) {
-        uploadStatus.innerHTML = `<span style="color: var(--success);">✓ Successfully parsed resume for ${result.name}!</span>`;
+        uploadStatus.innerHTML = `<span style="color: var(--success);">Parsed resume for ${result.name}</span>`;
         fetchProfile();
       } else {
         uploadStatus.innerHTML = `<span style="color: var(--danger);">Error: ${result.error}</span>`;
@@ -125,7 +125,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    applyConsole.innerText = `[agent] Initiating job application workflow for: ${jobUrl}\n`;
+    applyConsole.innerText = `[agent] Starting application for: ${jobUrl}\n`;
     reviewCard.style.display = "none";
     agentSpinner.style.display = "inline";
     btnStartAgent.disabled = true;
@@ -146,28 +146,29 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       currentJobSession = data;
-      applyConsole.innerText += `[agent] Form filled! ${data.filled_fields.length} personal fields matched.\n`;
-      applyConsole.innerText += `[agent] AI generated answers for ${Object.keys(data.generated_answers).length} questions.\n`;
-      applyConsole.innerText += `[agent] Paused at review gate awaiting your approval.\n`;
+      applyConsole.innerText += `[agent] Filled ${data.filled_fields.length} fields from resume.\n`;
+      applyConsole.innerText += `[agent] Generated answers for ${Object.keys(data.generated_answers).length} questions.\n`;
+      applyConsole.innerText += `[agent] Waiting for your review.\n`;
 
       // Render Review Card
       reviewCard.style.display = "block";
       reviewContent.innerHTML = `
         <p style="font-size: 14px; margin-bottom: 12px;"><strong>Page:</strong> ${data.page_title}</p>
         <div style="margin-bottom: 16px;">
-          <h4 style="font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">FILLED FIELDS:</h4>
+          <h4 class="card-title" style="margin-bottom: 8px;">Filled Fields</h4>
           ${data.filled_fields.map(f => `
-            <div style="font-size: 13px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-              ✓ <strong>${f.label || f.field_name}:</strong> <span style="color: #34d399;">${f.value_filled}</span>
+            <div class="field-row">
+              <span class="field-key">${f.label || f.field_name}</span>
+              <span class="field-val">${f.value_filled}</span>
             </div>
           `).join('')}
         </div>
         ${Object.keys(data.generated_answers).length > 0 ? `
           <div>
-            <h4 style="font-size: 13px; color: var(--text-muted); margin-bottom: 6px;">AI GENERATED ANSWERS:</h4>
+            <h4 class="card-title" style="margin-bottom: 8px;">Generated Answers</h4>
             ${Object.entries(data.generated_answers).map(([k, v]) => `
-              <div style="background: rgba(15,23,42,0.6); padding: 10px; border-radius: 6px; margin-bottom: 8px; font-size: 13px;">
-                <p style="color: #a5b4fc; font-weight: 600; margin-bottom: 4px;">Field: ${k}</p>
+              <div class="ai-answer-block">
+                <p class="ai-answer-label">${k}</p>
                 <p>${v}</p>
               </div>
             `).join('')}
@@ -193,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const data = await res.json();
       reviewCard.style.display = "none";
-      applyConsole.innerText += `[agent] Submission result: ${data.status}\n`;
+      applyConsole.innerText += `[agent] Result: ${data.status}\n`;
     } catch (err) {
       applyConsole.innerText += `[agent] Submit error: ${err.message}\n`;
     }
@@ -201,7 +202,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("btn-skip").addEventListener("click", () => {
     reviewCard.style.display = "none";
-    applyConsole.innerText += `[agent] Application skipped by user.\n`;
+    applyConsole.innerText += `[agent] Application skipped.\n`;
   });
 
   // Batch Applications Runner
@@ -218,7 +219,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     btnStartBatch.disabled = true;
-    batchSummaryContent.innerHTML = `<span style="color: var(--accent-primary);">Processing batch of ${urls.length} URLs...</span>`;
+    batchSummaryContent.innerHTML = `<span class="spinner-text">Processing ${urls.length} URLs...</span>`;
 
     try {
       const res = await fetch("/api/batch/start", {
@@ -230,22 +231,22 @@ document.addEventListener("DOMContentLoaded", () => {
       btnStartBatch.disabled = false;
 
       batchSummaryContent.innerHTML = `
-        <div style="display: flex; gap: 16px; margin-bottom: 16px;">
-          <div class="card" style="padding: 12px 20px; flex: 1; text-align: center;">
-            <p style="font-size: 12px; color: var(--text-muted);">TOTAL</p>
-            <p style="font-size: 20px; font-weight: 700;">${summary.total}</p>
+        <div class="stat-cards">
+          <div class="stat-card">
+            <p class="stat-label">Total</p>
+            <p class="stat-value">${summary.total}</p>
           </div>
-          <div class="card" style="padding: 12px 20px; flex: 1; text-align: center;">
-            <p style="font-size: 12px; color: var(--text-muted);">SUBMITTED</p>
-            <p style="font-size: 20px; font-weight: 700; color: #34d399;">${summary.submitted}</p>
+          <div class="stat-card">
+            <p class="stat-label">Submitted</p>
+            <p class="stat-value" style="color: var(--success);">${summary.submitted}</p>
           </div>
-          <div class="card" style="padding: 12px 20px; flex: 1; text-align: center;">
-            <p style="font-size: 12px; color: var(--text-muted);">SKIPPED</p>
-            <p style="font-size: 20px; font-weight: 700; color: #fbbf24;">${summary.skipped}</p>
+          <div class="stat-card">
+            <p class="stat-label">Skipped</p>
+            <p class="stat-value" style="color: var(--warning);">${summary.skipped}</p>
           </div>
-          <div class="card" style="padding: 12px 20px; flex: 1; text-align: center;">
-            <p style="font-size: 12px; color: var(--text-muted);">FAILED</p>
-            <p style="font-size: 20px; font-weight: 700; color: #f87171;">${summary.failed}</p>
+          <div class="stat-card">
+            <p class="stat-label">Failed</p>
+            <p class="stat-value" style="color: var(--danger);">${summary.failed}</p>
           </div>
         </div>
       `;
@@ -255,14 +256,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Sandbox Test Runner
+  // Test Runner
   const btnRunTests = document.getElementById("btn-run-tests");
   const testResultsBox = document.getElementById("test-results-box");
 
   btnRunTests.addEventListener("click", async () => {
     btnRunTests.disabled = true;
     testResultsBox.style.display = "block";
-    testResultsBox.innerText = "[test] Running complete HandOff test suite...\n";
+    testResultsBox.innerText = "[test] Running test suite...\n";
 
     try {
       const res = await fetch("/api/test/run", { method: "POST" });
@@ -271,8 +272,7 @@ document.addEventListener("DOMContentLoaded", () => {
       testResultsBox.innerText = data.output;
     } catch (err) {
       btnRunTests.disabled = false;
-      testResultsBox.innerText += `[test] Error running tests: ${err.message}\n`;
+      testResultsBox.innerText += `[test] Error: ${err.message}\n`;
     }
   });
 });
-
