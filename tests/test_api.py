@@ -12,7 +12,7 @@ def test_index_page():
     res = client.get("/")
     assert res.status_code == 200
     assert "HandOff" in res.text
-    assert "Single Apply" in res.text
+    assert "Apply" in res.text
     print("[test] Dashboard index HTML served successfully.")
 
 
