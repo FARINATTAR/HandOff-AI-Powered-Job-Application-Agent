@@ -175,7 +175,22 @@ python main.py <JOB_URL> --resume path/to/your_resume.pdf
 
 ## Usage
 
-### Single Application Mode
+### Interactive Web Dashboard (Recommended)
+Launch the modern Web Dashboard:
+```bash
+python app.py
+```
+Open **`http://localhost:8000`** in your browser:
+- **Candidate Profile Tab**: Drag & drop your `.pdf`, `.docx`, or `.tex` resume to auto-parse contact info, skills, and experience.
+- **Single Apply Tab**: Paste any job posting URL, watch live agent logs, review filled fields, and click `Approve & Submit`.
+- **Batch Runner Tab**: Paste a list of URLs and monitor live progress across portals.
+- **Sandbox Test Tab**: 1-click execution of the entire test suite.
+
+---
+
+### Command Line Interface (CLI)
+
+#### Single Application Mode
 Run the agent on a specific job posting:
 ```bash
 python main.py https://boards.greenhouse.io/embed/job_app?for=example
