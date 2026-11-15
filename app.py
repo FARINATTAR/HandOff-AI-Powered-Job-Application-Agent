@@ -30,6 +30,7 @@ history_mgr = HistoryManager()
 class ApplyStartRequest(BaseModel):
     url: str
     job_description: Optional[str] = None
+    headless: bool = False
 
 
 class ApplySubmitRequest(BaseModel):
@@ -88,6 +89,7 @@ def start_application(req: ApplyStartRequest):
     state: HandOffState = {
         "job_url": req.url,
         "job_description": req.job_description,
+        "headless": req.headless,
         "user_approved": False,
     }
 
