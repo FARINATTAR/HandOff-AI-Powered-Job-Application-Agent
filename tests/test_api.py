@@ -36,8 +36,20 @@ def test_upload_resume_api():
     print("[test] Resume upload and parsing API verified successfully.")
 
 
+def test_history_api():
+    res = client.get("/api/history")
+    assert res.status_code == 200
+    assert isinstance(res.json(), list)
+
+    del_res = client.delete("/api/history")
+    assert del_res.status_code == 200
+    assert del_res.json()["success"] is True
+    print("[test] History API endpoints verified successfully.")
+
+
 if __name__ == "__main__":
     test_index_page()
     test_get_profile()
     test_upload_resume_api()
+    test_history_api()
 
