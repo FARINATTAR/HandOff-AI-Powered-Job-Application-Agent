@@ -11,6 +11,7 @@ import tests.test_vision
 import tests.test_review_manager
 import tests.test_workflow
 import tests.test_batch_runner
+import tests.test_api
 
 
 def run_all() -> None:
@@ -32,6 +33,9 @@ def run_all() -> None:
         ("LangGraph End-to-End Workflow", tests.test_workflow.test_workflow_graph_compilation_and_execution),
         ("Batch URL Parsing", tests.test_batch_runner.test_load_urls_from_file),
         ("Batch Runner Error Isolation", tests.test_batch_runner.test_batch_runner_isolation),
+        ("FastAPI Dashboard Index", tests.test_api.test_index_page),
+        ("FastAPI Profile API", tests.test_api.test_get_profile),
+        ("FastAPI Resume Upload API", tests.test_api.test_upload_resume_api),
     ]
 
     passed = 0

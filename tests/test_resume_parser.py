@@ -45,3 +45,4 @@ def test_resume_parser_latex_and_text():
 
 if __name__ == "__main__":
     test_resume_parser_latex_and_text()
+
