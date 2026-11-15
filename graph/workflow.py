@@ -9,6 +9,7 @@ from agents.dom_scanner import DOMScanner, FormField
 from agents.form_filler import FormFiller, FilledFieldRecord
 from agents.answer_generator import AnswerGenerator
 from agents.vision_agent import VisionAgent
+from agents.jd_extractor import extract_job_metadata
 from utils.resume_loader import ResumeProfile, load_resume_profile
 
 
@@ -18,6 +19,7 @@ class HandOffState(TypedDict, total=False):
     resume_path: Optional[str]
     resume_file_path: Optional[str]
     job_description: Optional[str]
+    company: Optional[str]
     browser_agent: Any  # BrowserAgent instance
     page_title: str
     screenshot_path: Optional[str]
@@ -41,9 +43,26 @@ def node_open_url(state: HandOffState) -> Dict[str, Any]:
 
     title = agent.navigate(state["job_url"])
     screenshot = agent.capture_screenshot("debug_screenshot.png")
+
+    # Auto-extract job metadata and description if not provided
+    job_desc = state.get("job_description")
+    company = state.get("company", "Unknown")
+    clean_title = title
+    if agent.page:
+        meta = extract_job_metadata(agent.page)
+        if not job_desc and meta.description:
+            job_desc = meta.description
+            print(f"[node:open_url] Auto-extracted job description ({len(job_desc)} chars)")
+        if meta.company and meta.company != "Unknown":
+            company = meta.company
+        if meta.role_title and meta.role_title != "Job Application":
+            clean_title = meta.role_title
+
     return {
         "browser_agent": agent,
-        "page_title": title,
+        "page_title": clean_title,
+        "company": company,
+        "job_description": job_desc,
         "screenshot_path": screenshot,
         "status": "page_opened",
     }
