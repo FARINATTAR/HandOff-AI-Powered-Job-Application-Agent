@@ -43,3 +43,4 @@ def test_vision_file_not_found():
 if __name__ == "__main__":
     test_vision_field_merge_and_deduplication()
     test_vision_file_not_found()
+

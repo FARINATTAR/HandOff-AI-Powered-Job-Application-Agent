@@ -35,3 +35,4 @@ def test_batch_runner_isolation():
 if __name__ == "__main__":
     test_load_urls_from_file()
     test_batch_runner_isolation()
+

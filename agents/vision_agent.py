@@ -100,3 +100,4 @@ class VisionAgent:
                 print(f"[vision_agent] Added missing field from Vision: '{vf.label}'")
 
         return merged
+

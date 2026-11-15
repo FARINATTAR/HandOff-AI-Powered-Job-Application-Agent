@@ -238,3 +238,4 @@ python -m tests.test_batch_runner
 - **AI Models**: Google Gemini 2.5 Flash (Vision & Text Generation)
 - **Data Modeling & Validation**: Pydantic v2
 - **Environment Management**: python-dotenv
+

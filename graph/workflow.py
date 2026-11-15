@@ -202,3 +202,4 @@ def build_application_workflow():
     builder.add_edge("submit_application", END)
 
     return builder.compile()
+
