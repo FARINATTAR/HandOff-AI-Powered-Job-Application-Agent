@@ -24,8 +24,49 @@ class DOMScanner:
     def __init__(self, page: Page):
         self.page = page
 
+    def reveal_form_if_needed(self) -> bool:
+        """If on a job description page where the form is hidden behind an 'Apply' button, click it to open."""
+        try:
+            has_form_fields = self.page.evaluate("""
+                () => {
+                    const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]), textarea, select'));
+                    const joined = inputs.map(i => (i.name + ' ' + (i.placeholder || '') + ' ' + (i.id || '')).toLowerCase()).join(' ');
+                    return joined.includes('name') || joined.includes('email') || joined.includes('phone') || joined.includes('resume');
+                }
+            """)
+            if has_form_fields:
+                return False
+
+            triggers = [
+                'button:has-text("Apply for This Job")',
+                'a:has-text("Apply for This Job")',
+                'button:has-text("Apply for this job")',
+                'a:has-text("Apply for this job")',
+                'button:has-text("Apply Now")',
+                'a:has-text("Apply Now")',
+                'button:has-text("Apply")',
+                'a[href*="#apply"]',
+                '[data-qa="apply-button"]',
+                '#apply-btn',
+            ]
+            for sel in triggers:
+                try:
+                    loc = self.page.locator(sel).first
+                    if loc.is_visible(timeout=500):
+                        print(f"[dom_scanner] Detected landing page apply trigger: '{sel}'. Clicking to open form...")
+                        loc.click()
+                        self.page.wait_for_timeout(2000)
+                        return True
+                except Exception:
+                    continue
+        except Exception as e:
+            print(f"[dom_scanner] Form reveal check note: {e}")
+        return False
+
     def scan_form_fields(self) -> List[FormField]:
         """Scan the page and return all interactive form fields."""
+        self.reveal_form_if_needed()
+
         js_extractor = """
         () => {
             const fields = [];
@@ -120,14 +161,38 @@ class DOMScanner:
         js_btn_extractor = """
         () => {
             const buttons = Array.from(document.querySelectorAll('button, input[type="submit"], input[type="button"], a[role="button"]'));
+            
+            // Priority 1: True submit buttons or explicit submit text
             for (const btn of buttons) {
                 const text = (btn.innerText || btn.value || '').toLowerCase().trim();
-                const isSubmit = btn.type === 'submit' || 
-                                 text.includes('submit') || 
-                                 text.includes('apply') || 
-                                 text.includes('continue') || 
-                                 text.includes('next');
-                if (isSubmit) {
+                const isExplicitSubmit = btn.type === 'submit' || 
+                                         text === 'submit application' || 
+                                         text === 'submit' || 
+                                         text.includes('submit application') ||
+                                         text.includes('complete application') ||
+                                         text.includes('send application');
+                if (isExplicitSubmit) {
+                    const selector = btn.id ? `#${CSS.escape(btn.id)}` : 
+                        (btn.name ? `button[name="${CSS.escape(btn.name)}"]` : 'button[type="submit"], input[type="submit"]');
+                    return {
+                        element_id: btn.id || 'submit_button',
+                        field_type: 'button',
+                        name: btn.getAttribute('name') || '',
+                        label: btn.innerText.trim() || btn.value || 'Submit Application',
+                        placeholder: '',
+                        required: false,
+                        options: [],
+                        selector: selector,
+                        current_value: ''
+                    };
+                }
+            }
+
+            // Priority 2: General apply or continue buttons
+            for (const btn of buttons) {
+                const text = (btn.innerText || btn.value || '').toLowerCase().trim();
+                const isGeneral = text.includes('submit') || text.includes('apply') || text.includes('continue') || text.includes('next');
+                if (isGeneral) {
                     const selector = btn.id ? `#${CSS.escape(btn.id)}` : 
                         (btn.name ? `button[name="${CSS.escape(btn.name)}"]` : 'button[type="submit"], input[type="submit"]');
                     return {
