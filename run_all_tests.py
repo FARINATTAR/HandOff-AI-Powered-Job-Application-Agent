@@ -4,6 +4,7 @@ import sys
 import tests.test_browser
 import tests.test_scanner
 import tests.test_resume_loader
+import tests.test_resume_parser
 import tests.test_filler
 import tests.test_answer_generator
 import tests.test_vision
@@ -20,6 +21,7 @@ def run_all() -> None:
     suites = [
         ("Browser Lifecycle", tests.test_browser.test_browser_agent_lifecycle),
         ("Resume Loader Schema", tests.test_resume_loader.test_resume_loader_example),
+        ("Universal Resume Parser", tests.test_resume_parser.test_resume_parser_latex_and_text),
         ("DOM Scanner Detection", tests.test_scanner.test_dom_scanner_detection),
         ("Form Filler Mapping", tests.test_filler.test_form_filler_matching_and_filling),
         ("Answer Generator Context & Answers", tests.test_answer_generator.test_answer_generator_context_and_formatting),
@@ -55,3 +57,4 @@ def run_all() -> None:
 
 if __name__ == "__main__":
     run_all()
+

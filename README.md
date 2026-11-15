@@ -153,30 +153,23 @@ pip install -r requirements.txt
 playwright install chromium
 ```
 
-### 5. Configure Environment & Profile
-1. Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-2. Add your Gemini API key in `.env`:
-   ```ini
-   GEMINI_API_KEY=your_actual_api_key_here
-   HEADLESS_BROWSER=false
-   ```
-3. Copy `config/resume.example.json` to `config/resume.json` and fill in your candidate details:
-   ```json
-   {
-     "personal": {
-       "first_name": "Jane",
-       "last_name": "Doe",
-       "email": "jane@example.com",
-       "phone": "+1-555-0100",
-       "linkedin": "https://linkedin.com/in/janedoe",
-       "github": "https://github.com/janedoe"
-     },
-     "skills": ["Python", "Playwright", "Distributed Systems"]
-   }
-   ```
+### 5. Configure Candidate Profile
+You do **NOT** need to write JSON manually! You can provide your existing resume file in any format:
+- **PDF** (`.pdf`)
+- **Word Document** (`.docx`)
+- **LaTeX Source** (`.tex`)
+- **Markdown / Plain Text** (`.md`, `.txt`)
+
+#### Option A: Automatic One-Click Parse (Recommended)
+```bash
+python main.py --parse-resume path/to/your_resume.pdf
+```
+*(This extracts your details, skills, and contact info, and saves it to `config/resume.json` automatically).*
+
+#### Option B: Or pass your file directly when running
+```bash
+python main.py <JOB_URL> --resume path/to/your_resume.pdf
+```
 
 ---
 

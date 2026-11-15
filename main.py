@@ -4,12 +4,26 @@ Command-line interface for running single or batch job applications.
 """
 
 import argparse
+import os
 import sys
 from typing import Optional
 
 from graph.workflow import build_application_workflow, HandOffState
 from agents.review_manager import ReviewManager
 from utils.batch_runner import load_urls_from_file, run_batch
+from utils.resume_parser import parse_and_save_resume
+
+
+def resolve_resume_path(resume_input: Optional[str]) -> Optional[str]:
+    """If resume_input is PDF, DOCX, TEX, etc., parse it to JSON first."""
+    if not resume_input:
+        return None
+    ext = os.path.splitext(resume_input)[1].lower()
+    if ext != ".json":
+        print(f"[main] Detected non-JSON resume file '{resume_input}'. Parsing automatically...")
+        parse_and_save_resume(resume_input, "config/resume.json")
+        return "config/resume.json"
+    return resume_input
 
 
 def run_single(
@@ -73,7 +87,8 @@ def main() -> None:
     )
     parser.add_argument("url", nargs="?", help="Target job application URL")
     parser.add_argument("--batch", help="Path to text file containing job URLs (one per line)")
-    parser.add_argument("--resume", help="Path to candidate resume JSON (default: config/resume.json)")
+    parser.add_argument("--resume", help="Path to resume file (.pdf, .docx, .tex, .json, .txt)")
+    parser.add_argument("--parse-resume", help="Parse any resume file (.pdf, .docx, .tex, .txt) and save to config/resume.json")
     parser.add_argument("--upload", help="Path to resume PDF/DOCX file for upload")
     parser.add_argument("--jd", help="Optional job description text or summary for tailored answers")
     parser.add_argument("--auto-approve", action="store_true", help="Auto-approve without interactive prompt")
@@ -81,11 +96,17 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    if args.parse_resume:
+        parse_and_save_resume(args.parse_resume)
+        return
+
+    active_resume = resolve_resume_path(args.resume)
+
     if args.batch:
         urls = load_urls_from_file(args.batch)
         run_batch(
             urls=urls,
-            resume_path=args.resume,
+            resume_path=active_resume,
             resume_file_path=args.upload,
             auto_approve=args.auto_approve,
             headless=args.headless,
@@ -93,7 +114,7 @@ def main() -> None:
     elif args.url:
         run_single(
             job_url=args.url,
-            resume_path=args.resume,
+            resume_path=active_resume,
             resume_file_path=args.upload,
             job_description=args.jd,
             auto_approve=args.auto_approve,
