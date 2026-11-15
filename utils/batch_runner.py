@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from graph.workflow import build_application_workflow, HandOffState
 from agents.review_manager import ReviewManager
+from utils.history_manager import HistoryManager
 
 
 class BatchItemResult(BaseModel):
@@ -45,10 +46,12 @@ def run_batch(
     resume_file_path: Optional[str] = None,
     auto_approve: bool = False,
     headless: bool = True,
+    record_history: bool = True,
 ) -> BatchSummary:
     """Execute application pipeline across a list of job URLs."""
     summary = BatchSummary(total=len(urls))
     workflow = build_application_workflow()
+    history_mgr = HistoryManager() if record_history else None
 
     print(f"\n[batch] Starting batch run for {len(urls)} job URLs...")
 
@@ -78,6 +81,15 @@ def run_batch(
                     fields_filled_count=filled_count,
                 )
             )
+            if history_mgr:
+                history_mgr.record(
+                    job_url=url,
+                    status=status,
+                    role=final_state.get("page_title", "Job Application"),
+                    fields_filled_count=filled_count,
+                    ai_answers_count=len(final_state.get("generated_answers", {})),
+                )
+
             # Cleanup browser instance from state
             if "browser_agent" in final_state and final_state["browser_agent"]:
                 final_state["browser_agent"].close()
@@ -88,6 +100,12 @@ def run_batch(
             summary.items.append(
                 BatchItemResult(job_url=url, status="error", error=str(e))
             )
+            if history_mgr:
+                history_mgr.record(
+                    job_url=url,
+                    status="failed",
+                    notes=str(e),
+                )
 
     print("\n" + "=" * 55)
     print("               🏁 BATCH RUN SUMMARY")
