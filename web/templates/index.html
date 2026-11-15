@@ -69,7 +69,8 @@
         <div id="review-content"></div>
         <div class="action-row" style="margin-top: 20px;">
           <button id="btn-approve" class="btn btn-success">Approve and Submit</button>
-          <button id="btn-skip" class="btn btn-danger">Skip</button>
+          <button id="btn-keep-open" class="btn btn-secondary">Keep Open to Inspect</button>
+          <button id="btn-close-browser" class="btn btn-danger">Close Browser</button>
         </div>
       </div>
 
@@ -99,6 +100,43 @@
         <h2 class="card-title">Parsed Profile</h2>
         <div id="profile-preview">
           <p style="color: var(--text-tertiary);">Loading profile...</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Application Preferences (CTC, Notice, Location)</h2>
+        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+          These details are automatically filled whenever a job form asks for salary expectations, notice period, or location.
+        </p>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="pref-current-ctc">Current CTC</label>
+            <input type="text" id="pref-current-ctc" class="form-input" placeholder="e.g. 8 LPA or Fresher">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-expected-ctc">Expected CTC</label>
+            <input type="text" id="pref-expected-ctc" class="form-input" placeholder="e.g. 12 LPA">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-notice-period">Notice Period</label>
+            <input type="text" id="pref-notice-period" class="form-input" placeholder="e.g. Immediate / 15 Days">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-location">Current City / Location</label>
+            <input type="text" id="pref-location" class="form-input" placeholder="e.g. Pune, India">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-company">Current Employer / Company</label>
+            <input type="text" id="pref-company" class="form-input" placeholder="e.g. TechCorp">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-experience">Total Experience (Years)</label>
+            <input type="text" id="pref-experience" class="form-input" placeholder="e.g. 2">
+          </div>
+        </div>
+        <div class="action-row">
+          <button id="btn-save-prefs" class="btn btn-primary">Save Preferences</button>
+          <span id="prefs-status" style="font-size: 13px;"></span>
         </div>
       </div>
     </section>

@@ -58,6 +58,16 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
       `;
+
+      // Populate preferences inputs
+      if (document.getElementById("pref-current-ctc")) {
+        document.getElementById("pref-current-ctc").value = p.current_ctc || "";
+        document.getElementById("pref-expected-ctc").value = p.expected_ctc || "";
+        document.getElementById("pref-notice-period").value = p.notice_period || "Immediate";
+        document.getElementById("pref-location").value = p.city || p.location || "";
+        document.getElementById("pref-company").value = p.current_company || "";
+        document.getElementById("pref-experience").value = p.total_experience_years || "";
+      }
     } catch (err) {
       preview.innerHTML = `<p style="color: var(--danger);">Failed to load profile: ${err.message}</p>`;
     }
@@ -191,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Review Actions
   document.getElementById("btn-approve").addEventListener("click", async () => {
     if (!currentJobSession) return;
-    applyConsole.innerText += `[agent] Submitting application...\n`;
+    applyConsole.innerText += `[agent] Submitting application in browser...\n`;
     try {
       const res = await fetch("/api/apply/submit", {
         method: "POST",
@@ -200,27 +210,37 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const data = await res.json();
       reviewCard.style.display = "none";
-      applyConsole.innerText += `[agent] Result: ${data.status}\n`;
+      applyConsole.innerText += `[agent] Submission result: ${data.status}\n`;
     } catch (err) {
       applyConsole.innerText += `[agent] Submit error: ${err.message}\n`;
     }
   });
 
-  document.getElementById("btn-skip").addEventListener("click", async () => {
-    if (currentJobSession) {
-      try {
-        await fetch("/api/apply/skip", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ session_id: currentJobSession.session_id }),
-        });
-      } catch (err) {
-        console.error(err);
+  const btnKeepOpen = document.getElementById("btn-keep-open");
+  if (btnKeepOpen) {
+    btnKeepOpen.addEventListener("click", () => {
+      applyConsole.innerText += `[agent] Browser window kept open on your desktop! You can inspect, edit, or submit manually.\n`;
+    });
+  }
+
+  const btnCloseBrowser = document.getElementById("btn-close-browser");
+  if (btnCloseBrowser) {
+    btnCloseBrowser.addEventListener("click", async () => {
+      if (currentJobSession) {
+        try {
+          await fetch("/api/apply/close", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: currentJobSession.session_id }),
+          });
+        } catch (err) {
+          console.error(err);
+        }
       }
-    }
-    reviewCard.style.display = "none";
-    applyConsole.innerText += `[agent] Application skipped.\n`;
-  });
+      reviewCard.style.display = "none";
+      applyConsole.innerText += `[agent] Browser window closed.\n`;
+    });
+  }
 
   // Batch Applications Runner
   const btnStartBatch = document.getElementById("btn-start-batch");
@@ -337,6 +357,39 @@ document.addEventListener("DOMContentLoaded", () => {
       if (confirm("Clear all application history?")) {
         await fetch("/api/history", { method: "DELETE" });
         fetchHistory();
+      }
+    });
+  }
+
+  // Application Preferences Saver
+  const btnSavePrefs = document.getElementById("btn-save-prefs");
+  const prefsStatus = document.getElementById("prefs-status");
+  if (btnSavePrefs) {
+    btnSavePrefs.addEventListener("click", async () => {
+      prefsStatus.innerHTML = '<span style="color: var(--accent);">Saving preferences...</span>';
+      const payload = {
+        current_ctc: document.getElementById("pref-current-ctc").value.trim(),
+        expected_ctc: document.getElementById("pref-expected-ctc").value.trim(),
+        notice_period: document.getElementById("pref-notice-period").value.trim(),
+        location: document.getElementById("pref-location").value.trim(),
+        city: document.getElementById("pref-location").value.trim(),
+        current_company: document.getElementById("pref-company").value.trim(),
+        total_experience_years: document.getElementById("pref-experience").value.trim(),
+      };
+      try {
+        const res = await fetch("/api/resume/update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (data.success) {
+          prefsStatus.innerHTML = '<span style="color: var(--success);">Preferences saved!</span>';
+        } else {
+          prefsStatus.innerHTML = `<span style="color: var(--danger);">Error: ${data.error}</span>`;
+        }
+      } catch (err) {
+        prefsStatus.innerHTML = `<span style="color: var(--danger);">Failed: ${err.message}</span>`;
       }
     });
   }
