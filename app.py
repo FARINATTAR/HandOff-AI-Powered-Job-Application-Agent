@@ -15,6 +15,7 @@ from graph.workflow import build_application_workflow, HandOffState, node_submit
 from utils.resume_loader import load_resume_profile
 from utils.resume_parser import parse_and_save_resume
 from utils.batch_runner import run_batch
+from utils.history_manager import HistoryManager
 
 app = FastAPI(title="HandOff Web Dashboard", description="AI-Powered Autonomous Job Application Agent")
 
@@ -23,6 +24,7 @@ app.mount("/static", StaticFiles(directory="web/static"), name="static")
 
 # In-memory session store for active reviews
 active_sessions: Dict[str, Dict[str, Any]] = {}
+history_mgr = HistoryManager()
 
 
 class ApplyStartRequest(BaseModel):
@@ -115,13 +117,59 @@ def submit_application(req: ApplySubmitRequest):
 
     try:
         submit_result = node_submit(session)
+        status_val = submit_result.get("status", "submitted")
+
+        # Record application to persistent history
+        history_mgr.record(
+            job_url=session.get("job_url", ""),
+            status=status_val,
+            role=session.get("page_title", "Job Application"),
+            fields_filled_count=len(session.get("filled_fields", [])),
+            ai_answers_count=len(session.get("generated_answers", {})),
+        )
+
         agent = session.get("browser_agent")
         if agent:
             agent.close()
         del active_sessions[req.session_id]
-        return {"success": True, "status": submit_result.get("status", "submitted")}
+        return {"success": True, "status": status_val}
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+
+@app.post("/api/apply/skip")
+def skip_application(req: ApplySubmitRequest):
+    """Skip application and close browser session."""
+    session = active_sessions.get(req.session_id)
+    if not session:
+        return {"success": True, "status": "skipped"}
+
+    agent = session.get("browser_agent")
+    if agent:
+        agent.close()
+
+    history_mgr.record(
+        job_url=session.get("job_url", ""),
+        status="skipped",
+        role=session.get("page_title", "Job Application"),
+        fields_filled_count=len(session.get("filled_fields", [])),
+        ai_answers_count=len(session.get("generated_answers", {})),
+    )
+    del active_sessions[req.session_id]
+    return {"success": True, "status": "skipped"}
+
+
+@app.get("/api/history")
+def get_history():
+    """Retrieve recorded application history."""
+    return history_mgr.get_all()
+
+
+@app.delete("/api/history")
+def clear_history():
+    """Clear recorded application history."""
+    history_mgr.clear()
+    return {"success": True}
 
 
 @app.post("/api/batch/start")
