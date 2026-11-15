@@ -1,6 +1,7 @@
 """Unit tests for the automated job description and metadata extractor."""
 
-from playwright.sync_api import sync_playwright
+import concurrent.futures
+from agents.browser_agent import BrowserAgent
 from agents.jd_extractor import extract_job_metadata
 
 
@@ -35,20 +36,25 @@ SAMPLE_JOB_PAGE_HTML = """
 
 
 def test_jd_metadata_extraction():
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.set_content(SAMPLE_JOB_PAGE_HTML)
+    def _run():
+        agent = BrowserAgent(headless=True)
+        try:
+            agent.start()
+            agent.page.set_content(SAMPLE_JOB_PAGE_HTML)
 
-        meta = extract_job_metadata(page)
-        browser.close()
+            meta = extract_job_metadata(agent.page)
+            assert "Senior AI Engineer" in meta.role_title
+            assert meta.company == "TechCorp"
+            assert "autonomous agents" in meta.description
+            assert len(meta.requirements) >= 2
+            assert any("Python" in r for r in meta.requirements)
+            print("[test] Job metadata and description successfully extracted from page.")
+        finally:
+            agent.close()
 
-        assert "Senior AI Engineer" in meta.role_title
-        assert meta.company == "TechCorp"
-        assert "autonomous agents" in meta.description
-        assert len(meta.requirements) >= 2
-        assert any("Python" in r for r in meta.requirements)
-        print("[test] Job metadata and description successfully extracted from page.")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(_run)
+        future.result()
 
 
 if __name__ == "__main__":
