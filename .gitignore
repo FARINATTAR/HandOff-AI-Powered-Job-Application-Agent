@@ -43,3 +43,5 @@ Thumbs.db
 tmp/
 scratch/
 uploads/
+data/applications.json
+
