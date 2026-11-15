@@ -43,5 +43,6 @@ Thumbs.db
 tmp/
 scratch/
 uploads/
-data/applications.json
+data/*.json
+!data/.gitkeep
 
