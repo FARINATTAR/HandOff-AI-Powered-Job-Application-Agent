@@ -23,7 +23,7 @@ def test_answer_generator_context_and_formatting():
     assert "I " in answer or "my " in answer.lower(), "Answer should be in first person"
     print(f"[test] Generated answer sample: {answer}")
 
-    # 3. Unmapped fields batch check
+    # 3. Unmapped fields batch check: only subjective questions should be answered
     unmapped = [
         FormField(
             element_id="cover-letter",
@@ -31,11 +31,36 @@ def test_answer_generator_context_and_formatting():
             name="cover_letter",
             label="Why are you a good fit?",
             selector="#cover-letter",
-        )
+        ),
+        FormField(
+            element_id="ctc-input",
+            field_type="text",
+            name="current_ctc",
+            label="Current CTC",
+            selector="#ctc-input",
+        ),
+        FormField(
+            element_id="addr-input",
+            field_type="text",
+            name="address",
+            label="Current Residential Address",
+            selector="#addr-input",
+        ),
+        FormField(
+            element_id="notice-input",
+            field_type="text",
+            name="notice_period",
+            label="Notice Period (Days)",
+            selector="#notice-input",
+        ),
     ]
     answers_map = generator.generate_answers_for_fields(unmapped, profile)
     assert "#cover-letter" in answers_map
     assert len(answers_map["#cover-letter"]) > 10
+    # Factual fields MUST NOT be injected with generic essay sentences!
+    assert "#ctc-input" not in answers_map, "CTC input should never be treated as subjective question"
+    assert "#addr-input" not in answers_map, "Address input should never be treated as subjective question"
+    assert "#notice-input" not in answers_map, "Notice period should never be treated as subjective question"
 
     print("[test] Answer generator test passed successfully.")
 

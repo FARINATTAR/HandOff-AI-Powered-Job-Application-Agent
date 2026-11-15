@@ -83,6 +83,41 @@ class AnswerGenerator:
                 f"I am excited to apply my skills to solve challenging problems and drive impact."
             )
 
+    @staticmethod
+    def is_subjective_question(field: FormField) -> bool:
+        """Determine whether a field is an open-ended question rather than a factual attribute input."""
+        label_text = " ".join([
+            field.label or "",
+            field.name or "",
+            field.placeholder or "",
+            field.element_id or ""
+        ]).lower().strip()
+
+        # Factual blacklist — never inject essay answers into these!
+        factual_indicators = [
+            "ctc", "salary", "compensation", "lpa", "inr", "usd", "amount", "pay",
+            "notice", "period", "joining", "availability",
+            "address", "city", "state", "pincode", "zip", "postal", "country", "location",
+            "phone", "mobile", "cell", "telephone", "contact",
+            "email", "first name", "last name", "full name", "gender", "dob", "birth",
+            "linkedin", "github", "portfolio", "website", "url", "link",
+            "years", "experience", "company", "employer", "organization", "school", "college", "degree"
+        ]
+        if any(f in label_text for f in factual_indicators):
+            return False
+
+        # Textarea elements are typically long-form answers
+        if field.field_type == "textarea":
+            return True
+
+        # Single-line text inputs must be phrased as an open question
+        question_indicators = [
+            "why", "describe", "tell us", "how would you", "what makes you",
+            "cover letter", "about you", "about yourself", "summary", "reason",
+            "additional", "anything else", "explain", "motivation"
+        ]
+        return any(q in label_text for q in question_indicators)
+
     def generate_answers_for_fields(
         self,
         unmapped_fields: List[FormField],
@@ -93,15 +128,16 @@ class AnswerGenerator:
         answers: Dict[str, str] = {}
 
         for field in unmapped_fields:
-            # We target textareas and text fields that look like subjective questions
-            if field.field_type in ["textarea", "text"]:
-                label_or_name = field.label or field.name or field.placeholder
-                if not label_or_name:
-                    continue
+            if not self.is_subjective_question(field):
+                continue
 
-                print(f"[answer_generator] Generating answer for question: '{label_or_name}'")
-                ans = self.generate_answer(label_or_name, profile, job_description)
-                answers[field.selector] = ans
+            label_or_name = field.label or field.name or field.placeholder
+            if not label_or_name:
+                continue
+
+            print(f"[answer_generator] Generating answer for open-ended question: '{label_or_name}'")
+            ans = self.generate_answer(label_or_name, profile, job_description)
+            answers[field.selector] = ans
 
         return answers
 
