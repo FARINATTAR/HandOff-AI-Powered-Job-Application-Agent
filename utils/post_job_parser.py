@@ -213,3 +213,50 @@ def parse_post(
         lead_type=lead_type,
         primary_action_url=primary_url,
     )
+
+
+def draft_cold_email(lead: JobLead, candidate_profile: Any) -> Dict[str, str]:
+    """
+    Drafts a personalized, concise job application cold email for recruiter leads.
+    """
+    p = candidate_profile.personal if hasattr(candidate_profile, "personal") else None
+    name = getattr(p, "full_name", "") if p else "Candidate"
+    email = getattr(p, "email", "") if p else ""
+    phone = getattr(p, "phone", "") if p else ""
+    role = lead.role or "Software Engineer"
+    company = lead.company or "Team"
+
+    skills = getattr(candidate_profile, "skills", [])
+    skills_str = ", ".join(skills[:6]) if skills else "Software Engineering, Python"
+
+    subject = f"Application: {role} - {name}"
+
+    body = (
+        f"Hi {company} Hiring Team,\n\n"
+        f"I came across your opening for the {role} role and wanted to express my strong interest in joining your team.\n\n"
+        f"With hands-on experience in {skills_str}, I have built reliable, production-grade applications "
+        f"and believe my background aligns well with the requirements for this position.\n\n"
+        f"Key Highlights:\n"
+        f"• Core Stack: {skills_str}\n"
+    )
+
+    exp = getattr(candidate_profile, "experience", [])
+    if exp and len(exp) > 0:
+        recent = exp[0]
+        body += f"• Recent Experience: {recent.title} at {recent.company}\n"
+
+    body += (
+        f"\nI have attached my resume for your review. I would welcome the opportunity to discuss "
+        f"how my technical experience can support your engineering goals.\n\n"
+        f"Thank you for your time and consideration.\n\n"
+        f"Best regards,\n"
+        f"{name}\n"
+    )
+    if email:
+        body += f"{email}"
+    if phone:
+        body += f" | {phone}"
+    body += "\n"
+
+    return {"subject": subject, "body": body}
+

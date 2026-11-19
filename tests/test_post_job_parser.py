@@ -9,7 +9,9 @@ from utils.post_job_parser import (
     extract_company,
     classify_lead_type,
     parse_post,
+    draft_cold_email,
 )
+from utils.resume_loader import ResumeProfile, PersonalInfo
 
 
 def test_extract_urls():
@@ -87,3 +89,25 @@ def test_parse_post_comprehensive():
     assert "https://boards.greenhouse.io/razorpay/jobs/987654" in lead.application_links
     assert "talent.tech@razorpay.com" in lead.emails
     assert lead.primary_action_url == "https://boards.greenhouse.io/razorpay/jobs/987654"
+
+
+def test_draft_cold_email():
+    profile = ResumeProfile(
+        personal=PersonalInfo(
+            full_name="Farin Attar",
+            email="farin@example.com",
+            phone="+91 9876543210",
+        ),
+        skills=["Python", "FastAPI", "PostgreSQL"],
+    )
+    lead = parse_post(
+        post_text="Hiring Backend Engineer at Zepto! Email cv to talent@zepto.in",
+        author="HR Manager",
+    )
+    draft = draft_cold_email(lead, profile)
+    assert "Farin Attar" in draft["subject"]
+    assert "Backend Engineer" in draft["subject"]
+    assert "Zepto" in draft["body"]
+    assert "Python, FastAPI" in draft["body"]
+    assert "farin@example.com" in draft["body"]
+

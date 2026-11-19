@@ -47,9 +47,41 @@ def test_history_api():
     print("[test] History API endpoints verified successfully.")
 
 
+def test_linkedin_leads_api():
+    # Test GET
+    res = client.get("/api/linkedin/leads")
+    assert res.status_code == 200
+    assert isinstance(res.json(), list)
+
+    # Test DELETE
+    del_res = client.delete("/api/linkedin/leads")
+    assert del_res.status_code == 200
+    assert del_res.json()["success"] is True
+
+    # Test Draft Email
+    draft_res = client.post(
+        "/api/linkedin/draft-email",
+        json={
+            "role": "Senior Python Developer",
+            "company": "Swiggy",
+            "email": "careers@swiggy.in",
+            "post_text": "We are hiring Senior Python Developer at Swiggy!",
+        },
+    )
+    assert draft_res.status_code == 200
+    draft_data = draft_res.json()
+    assert draft_data["success"] is True
+    assert "careers@swiggy.in" in draft_data["recipient"]
+    assert "Senior Python Developer" in draft_data["subject"]
+    assert "Swiggy" in draft_data["body"]
+    print("[test] LinkedIn leads and draft email API verified successfully.")
+
+
 if __name__ == "__main__":
     test_index_page()
     test_get_profile()
     test_upload_resume_api()
     test_history_api()
+    test_linkedin_leads_api()
+
 

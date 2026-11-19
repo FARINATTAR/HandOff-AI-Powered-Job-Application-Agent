@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import uuid
+import concurrent.futures
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -16,6 +17,8 @@ from utils.resume_loader import load_resume_profile
 from utils.resume_parser import parse_and_save_resume
 from utils.batch_runner import run_batch
 from utils.history_manager import HistoryManager
+from utils.post_job_parser import JobLead, draft_cold_email, parse_post
+from agents.linkedin_posts_agent import LinkedInPostsAgent, load_leads, clear_leads
 
 app = FastAPI(title="HandOff Web Dashboard", description="AI-Powered Autonomous Job Application Agent")
 
@@ -39,6 +42,20 @@ class ApplySubmitRequest(BaseModel):
 
 class BatchStartRequest(BaseModel):
     urls: List[str]
+
+
+class LinkedInScanRequest(BaseModel):
+    limit: int = 15
+    headless: bool = False
+
+
+class LinkedInDraftEmailRequest(BaseModel):
+    lead_id: Optional[str] = None
+    role: Optional[str] = None
+    company: Optional[str] = None
+    email: Optional[str] = None
+    post_text: Optional[str] = None
+
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -219,6 +236,66 @@ def start_batch(req: BatchStartRequest):
         return summary.model_dump()
     except Exception as e:
         return {"error": str(e), "total": len(req.urls), "submitted": 0, "skipped": 0, "failed": len(req.urls)}
+
+
+@app.get("/api/linkedin/leads")
+def get_linkedin_leads():
+    """Retrieve all stored job leads extracted from LinkedIn saved posts."""
+    return load_leads()
+
+
+@app.delete("/api/linkedin/leads")
+def delete_linkedin_leads():
+    """Clear all stored LinkedIn job leads."""
+    clear_leads()
+    return {"success": True}
+
+
+@app.post("/api/linkedin/scan")
+def scan_linkedin_saved_posts(req: LinkedInScanRequest):
+    """
+    Launch LinkedIn posts scraping agent to extract leads from saved posts.
+    Executed in a dedicated worker thread to isolate Playwright sync calls.
+    """
+    def _run_scan():
+        agent = LinkedInPostsAgent(headless=req.headless)
+        return agent.scan_saved_posts(limit=req.limit)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(_run_scan)
+        result = future.result()
+    return result
+
+
+@app.post("/api/linkedin/draft-email")
+def draft_email_for_lead(req: LinkedInDraftEmailRequest):
+    """Generate a personalized, high-converting cold application email for a recruiter lead."""
+    profile = load_resume_profile()
+    target_lead = None
+
+    if req.lead_id:
+        leads = load_leads()
+        for item in leads:
+            if item.get("id") == req.lead_id:
+                target_lead = JobLead(**item)
+                break
+
+    if not target_lead:
+        target_lead = JobLead(
+            role=req.role or "Software Engineer",
+            company=req.company or "Hiring Team",
+            emails=[req.email] if req.email else [],
+            post_text=req.post_text or "",
+        )
+
+    draft = draft_cold_email(target_lead, profile)
+    return {
+        "success": True,
+        "recipient": target_lead.emails[0] if target_lead.emails else (req.email or ""),
+        "subject": draft["subject"],
+        "body": draft["body"],
+    }
+
 
 
 @app.post("/api/test/run")
