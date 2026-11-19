@@ -45,4 +45,6 @@ scratch/
 uploads/
 data/*.json
 !data/.gitkeep
+data/linkedin_profile/
+
 
