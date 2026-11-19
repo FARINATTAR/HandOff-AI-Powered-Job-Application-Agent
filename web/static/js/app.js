@@ -15,6 +15,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (item.dataset.tab === "tab-resume") {
         fetchProfile();
       }
+      if (item.dataset.tab === "tab-radar") {
+        fetchRadarLeads();
+      }
       if (item.dataset.tab === "tab-history") {
         fetchHistory();
       }
@@ -391,6 +394,214 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (err) {
         prefsStatus.innerHTML = `<span style="color: var(--danger);">Failed: ${err.message}</span>`;
       }
+    });
+  }
+
+  // ─────────────────────────────────────────────
+  // LinkedIn Saved Posts Radar
+  // ─────────────────────────────────────────────
+  const radarLeadsContainer = document.getElementById("radar-leads-container");
+  const btnScanRadar = document.getElementById("btn-scan-radar");
+  const radarSpinner = document.getElementById("radar-spinner");
+  const btnClearLeads = document.getElementById("btn-clear-leads");
+  const emailDraftCard = document.getElementById("email-draft-card");
+  const draftRecipient = document.getElementById("draft-recipient");
+  const draftSubject = document.getElementById("draft-subject");
+  const draftBody = document.getElementById("draft-body");
+  const btnCopyEmail = document.getElementById("btn-copy-email");
+  const btnOpenMailto = document.getElementById("btn-open-mailto");
+  const btnCloseEmailDraft = document.getElementById("btn-close-email-draft");
+
+  async function fetchRadarLeads() {
+    if (!radarLeadsContainer) return;
+    try {
+      const res = await fetch("/api/linkedin/leads");
+      const leads = await res.json();
+      if (!Array.isArray(leads) || leads.length === 0) {
+        radarLeadsContainer.innerHTML = '<p style="color: var(--text-tertiary);">No leads scanned yet. Click "Scan Saved Posts" to fetch hiring posts.</p>';
+        return;
+      }
+
+      radarLeadsContainer.innerHTML = `
+        <div style="margin-bottom: 12px; font-size: 13px; color: var(--text-secondary);">
+          Showing <strong>${leads.length}</strong> extracted job leads from your saved posts.
+        </div>
+        ${leads.map((l) => {
+          let badgeClass = "badge-ats";
+          let badgeLabel = "ATS Link";
+          if (l.lead_type === "email") {
+            badgeClass = "badge-email";
+            badgeLabel = "Recruiter Email";
+          } else if (l.lead_type === "form") {
+            badgeClass = "badge-form";
+            badgeLabel = "Application Form";
+          } else if (l.lead_type === "external_link") {
+            badgeClass = "badge-ats";
+            badgeLabel = "Careers Link";
+          }
+
+          const hasAtsOrForm = l.application_links && l.application_links.length > 0;
+          const hasEmail = l.emails && l.emails.length > 0;
+          const targetUrl = hasAtsOrForm ? l.application_links[0] : "";
+
+          return `
+            <div class="lead-card" id="lead-${l.id}">
+              <div class="lead-header">
+                <div>
+                  <div class="lead-author">${escapeHtml(l.author || 'Recruiter')}</div>
+                  ${l.author_headline ? `<div class="lead-headline">${escapeHtml(l.author_headline)}</div>` : ''}
+                </div>
+                <span class="tag ${badgeClass}">${badgeLabel}</span>
+              </div>
+              <div class="lead-meta">
+                <span class="lead-role">${escapeHtml(l.role || 'Software Engineer')}</span>
+                <span style="color: var(--text-tertiary);">•</span>
+                <span class="lead-company">${escapeHtml(l.company || 'Hiring Company')}</span>
+              </div>
+              <div class="lead-text">${escapeHtml(l.post_text || '')}</div>
+              <div class="lead-actions">
+                ${hasAtsOrForm ? `
+                  <button class="btn btn-primary btn-apply-lead" data-url="${escapeHtml(targetUrl)}" style="font-size: 12.5px; padding: 6px 12px;">
+                    Apply with HandOff
+                  </button>
+                  <a href="${escapeHtml(targetUrl)}" target="_blank" class="btn btn-secondary" style="font-size: 12.5px; padding: 6px 12px; text-decoration: none;">
+                    Open Portal
+                  </a>
+                ` : ''}
+                ${hasEmail ? `
+                  <button class="btn btn-secondary btn-draft-email" data-id="${l.id}" style="font-size: 12.5px; padding: 6px 12px;">
+                    Draft Cold Email (${escapeHtml(l.emails[0])})
+                  </button>
+                ` : ''}
+                ${l.post_url ? `
+                  <a href="${escapeHtml(l.post_url)}" target="_blank" style="font-size: 12.5px; color: var(--accent); margin-left: auto; text-decoration: none;">
+                    Original Post ↗
+                  </a>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+
+      // Attach handlers to dynamically generated buttons
+      document.querySelectorAll(".btn-apply-lead").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const url = btn.dataset.url;
+          // Switch to Apply Tab and populate input
+          const applyTabNav = document.querySelector('[data-tab="tab-apply"]');
+          if (applyTabNav) applyTabNav.click();
+          const inputUrl = document.getElementById("input-job-url");
+          if (inputUrl) {
+            inputUrl.value = url;
+            inputUrl.focus();
+          }
+        });
+      });
+
+      document.querySelectorAll(".btn-draft-email").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const leadId = btn.dataset.id;
+          btn.textContent = "Drafting...";
+          try {
+            const draftRes = await fetch("/api/linkedin/draft-email", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lead_id: leadId }),
+            });
+            const draftData = await draftRes.json();
+            if (draftData.success) {
+              draftRecipient.value = draftData.recipient;
+              draftSubject.value = draftData.subject;
+              draftBody.value = draftData.body;
+              btnOpenMailto.href = `mailto:${encodeURIComponent(draftData.recipient)}?subject=${encodeURIComponent(draftData.subject)}&body=${encodeURIComponent(draftData.body)}`;
+              emailDraftCard.style.display = "block";
+              emailDraftCard.scrollIntoView({ behavior: "smooth" });
+            }
+          } catch (err) {
+            alert(`Error drafting email: ${err.message}`);
+          } finally {
+            btn.textContent = "Draft Cold Email";
+          }
+        });
+      });
+
+    } catch (err) {
+      radarLeadsContainer.innerHTML = `<p style="color: var(--danger);">Failed to load radar leads: ${err.message}</p>`;
+    }
+  }
+
+  if (btnScanRadar) {
+    btnScanRadar.addEventListener("click", async () => {
+      const limitInput = document.getElementById("radar-limit-input");
+      const showBrowserCheck = document.getElementById("check-radar-show-browser");
+      const limit = limitInput ? parseInt(limitInput.value, 10) || 15 : 15;
+      const headless = showBrowserCheck ? !showBrowserCheck.checked : false;
+
+      btnScanRadar.disabled = true;
+      if (radarSpinner) radarSpinner.style.display = "inline";
+
+      try {
+        const res = await fetch("/api/linkedin/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ limit: limit, headless: headless }),
+        });
+        const data = await res.json();
+        if (data.status === "needs_login") {
+          alert(`LinkedIn Authentication Notice:\n${data.message}`);
+        } else if (data.status === "success") {
+          alert(`Scan complete! Found ${data.total} job leads.`);
+          fetchRadarLeads();
+        } else {
+          alert(`Scan notice: ${data.message}`);
+          fetchRadarLeads();
+        }
+      } catch (err) {
+        alert(`Failed to scan saved posts: ${err.message}`);
+      } finally {
+        btnScanRadar.disabled = false;
+        if (radarSpinner) radarSpinner.style.display = "none";
+      }
+    });
+  }
+
+  if (btnClearLeads) {
+    btnClearLeads.addEventListener("click", async () => {
+      if (confirm("Clear all scanned LinkedIn leads?")) {
+        await fetch("/api/linkedin/leads", { method: "DELETE" });
+        fetchRadarLeads();
+      }
+    });
+  }
+
+  if (btnCloseEmailDraft) {
+    btnCloseEmailDraft.addEventListener("click", () => {
+      emailDraftCard.style.display = "none";
+    });
+  }
+
+  if (btnCopyEmail) {
+    btnCopyEmail.addEventListener("click", () => {
+      const fullText = `Subject: ${draftSubject.value}\n\n${draftBody.value}`;
+      navigator.clipboard.writeText(fullText).then(() => {
+        const orig = btnCopyEmail.textContent;
+        btnCopyEmail.textContent = "Copied!";
+        setTimeout(() => { btnCopyEmail.textContent = orig; }, 2000);
+      });
+    });
+  }
+
+  function escapeHtml(text) {
+    if (!text) return "";
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
     });
   }
 });

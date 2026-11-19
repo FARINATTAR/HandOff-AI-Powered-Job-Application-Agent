@@ -410,3 +410,90 @@ body {
   font-weight: 500;
   color: var(--text);
 }
+
+/* ── Saved Radar Lead Cards ── */
+.lead-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: 16px;
+  margin-bottom: 14px;
+  transition: box-shadow 0.15s ease;
+}
+
+.lead-card:hover {
+  box-shadow: var(--shadow);
+}
+
+.lead-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.lead-author {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lead-headline {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.lead-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lead-role {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lead-company {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.lead-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  background: var(--bg-subtle);
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  white-space: pre-line;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.lead-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.badge-ats {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.badge-email {
+  background: var(--success-light);
+  color: var(--success);
+}
+
+.badge-form {
+  background: var(--warning-light);
+  color: var(--warning);
+}
+

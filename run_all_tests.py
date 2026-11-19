@@ -14,6 +14,8 @@ import tests.test_batch_runner
 import tests.test_history
 import tests.test_jd_extractor
 import tests.test_api
+import tests.test_post_job_parser
+import tests.test_linkedin_agent
 
 
 def run_all() -> None:
@@ -41,6 +43,10 @@ def run_all() -> None:
         ("FastAPI Profile API", tests.test_api.test_get_profile),
         ("FastAPI Resume Upload API", tests.test_api.test_upload_resume_api),
         ("FastAPI History API", tests.test_api.test_history_api),
+        ("FastAPI LinkedIn Radar API", tests.test_api.test_linkedin_leads_api),
+        ("Post Job Parser Heuristics", tests.test_post_job_parser.test_parse_post_comprehensive),
+        ("Post Job Cold Email Draft", tests.test_post_job_parser.test_draft_cold_email),
+        ("LinkedIn HTML Lead Extractor", tests.test_linkedin_agent.test_extract_leads_from_html),
     ]
 
     passed = 0

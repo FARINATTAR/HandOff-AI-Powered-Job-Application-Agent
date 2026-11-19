@@ -20,6 +20,7 @@
     <ul class="nav-links">
       <li class="nav-item active" data-tab="tab-apply">Apply</li>
       <li class="nav-item" data-tab="tab-resume">Profile</li>
+      <li class="nav-item" data-tab="tab-radar">Saved Radar</li>
       <li class="nav-item" data-tab="tab-batch">Batch</li>
       <li class="nav-item" data-tab="tab-history">History</li>
       <li class="nav-item" data-tab="tab-test">Tests</li>
@@ -141,7 +142,65 @@
       </div>
     </section>
 
-    <!-- Tab 3: Batch Runner -->
+    <!-- Tab 3: LinkedIn Saved Radar -->
+    <section id="tab-radar" class="tab-pane">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
+        <h1 class="page-title">LinkedIn Saved Posts Radar</h1>
+        <button id="btn-clear-leads" class="btn btn-secondary" style="font-size: 12px; padding: 6px 12px;">Clear Leads</button>
+      </div>
+      <p class="page-desc">Extract job links, recruiter emails, and roles directly from your saved LinkedIn hiring posts with 1-click application and AI cold email generation.</p>
+
+      <div class="card">
+        <h2 class="card-title">Scan Controls</h2>
+        <div style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap;">
+          <div class="form-group" style="margin-bottom: 0; min-width: 140px;">
+            <label class="form-label" for="radar-limit-input">Scan Limit</label>
+            <input type="number" id="radar-limit-input" class="form-input" value="15" min="5" max="50">
+          </div>
+          <div class="form-group" style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+            <input type="checkbox" id="check-radar-show-browser" checked style="cursor: pointer; width: 16px; height: 16px;">
+            <label for="check-radar-show-browser" style="font-size: 13.5px; color: var(--text); cursor: pointer; user-select: none;">
+              Show browser for LinkedIn login / inspection
+            </label>
+          </div>
+          <button id="btn-scan-radar" class="btn btn-primary" style="margin-bottom: 4px;">Scan Saved Posts</button>
+          <span id="radar-spinner" class="spinner-text" style="display: none; margin-bottom: 10px;">Scanning saved posts...</span>
+        </div>
+      </div>
+
+      <!-- Cold Email Modal / Box -->
+      <div id="email-draft-card" class="card" style="display: none; border-left: 4px solid var(--accent, #2563eb);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h2 class="card-title" style="margin: 0;">AI Cold Application Email Draft</h2>
+          <button id="btn-close-email-draft" class="btn btn-secondary" style="font-size: 12px; padding: 4px 8px;">Close</button>
+        </div>
+        <div class="form-group">
+          <label class="form-label">To (Recruiter / Hiring Team)</label>
+          <input type="text" id="draft-recipient" class="form-input" readonly>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subject</label>
+          <input type="text" id="draft-subject" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Body</label>
+          <textarea id="draft-body" class="form-textarea" rows="8"></textarea>
+        </div>
+        <div class="action-row">
+          <button id="btn-copy-email" class="btn btn-primary">Copy to Clipboard</button>
+          <a id="btn-open-mailto" class="btn btn-secondary" target="_blank">Open in Mail Client</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Extracted Job Leads</h2>
+        <div id="radar-leads-container">
+          <p style="color: var(--text-tertiary);">No leads scanned yet. Click "Scan Saved Posts" to fetch hiring posts.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Batch Runner -->
     <section id="tab-batch" class="tab-pane">
       <h1 class="page-title">Batch Applications</h1>
       <p class="page-desc">Apply to multiple job postings sequentially. Each URL is processed independently with fault isolation.</p>

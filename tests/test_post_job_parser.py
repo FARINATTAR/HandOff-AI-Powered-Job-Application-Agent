@@ -94,7 +94,8 @@ def test_parse_post_comprehensive():
 def test_draft_cold_email():
     profile = ResumeProfile(
         personal=PersonalInfo(
-            full_name="Farin Attar",
+            first_name="Farin",
+            last_name="Attar",
             email="farin@example.com",
             phone="+91 9876543210",
         ),

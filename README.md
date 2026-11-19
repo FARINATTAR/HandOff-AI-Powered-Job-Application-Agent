@@ -14,6 +14,7 @@ Instead of relying on fragile site-specific selectors, HandOff dynamically analy
 - **Hybrid DOM + Vision Fallback**: Scans the accessibility and DOM tree first; falls back to multimodal Vision AI (Gemini Flash) on page screenshots when elements are deeply nested or rendered within canvas/shadow DOM.
 - **LangGraph Orchestration**: Stateful graph architecture with cycle recovery, error isolation, and conditional execution branches.
 - **Context-Aware Answer Generation**: Synthesizes candidate skills, experience, and job description context to generate concise, professional answers for open-ended application questions.
+- **LinkedIn Saved Radar**: Automatically scans your saved LinkedIn posts where recruiters announce hiring, parses direct ATS application links and recruiter emails, and enables 1-click apply or AI cold email generation.
 - **Human-in-the-Loop Review Gate**: Displays a clear summary of all filled data and AI responses for user verification before triggering submission.
 - **Application History Tracker**: Audits all completed, skipped, and submitted job applications locally with timestamps and field counts.
 - **Batch Processing**: Sequentially navigates multiple job URLs with error containment so individual page failures do not interrupt the run.
@@ -56,7 +57,7 @@ flowchart TD
 HandOff/
 ├── app.py                      # FastAPI web application server
 ├── main.py                     # CLI entrypoint (Single URL & Batch modes)
-├── run_all_tests.py            # Unified 19-suite test verification runner
+├── run_all_tests.py            # Unified 23-suite test verification runner
 ├── requirements.txt            # Python dependencies
 ├── .env.example                # Environment variable configuration template
 ├── .gitignore                  # Git ignore rules for environments, secrets, and caches
