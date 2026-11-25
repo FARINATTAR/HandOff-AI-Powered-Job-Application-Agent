@@ -116,8 +116,83 @@ def test_form_filler_disclosures_and_select():
         agent.close()
 
 
+def test_form_filler_ctc_mobile_experience_education():
+    """Simulates realistic modern portal form matching user's screenshot."""
+    html = """
+    <html>
+    <body>
+        <form>
+            <div class="field-wrap">
+                <label>Years of Experience*</label>
+                <div class="input-wrap">
+                    <input id="exp" placeholder="e.g. 2" />
+                </div>
+            </div>
+
+            <div class="field-wrap">
+                <label>Current CTC*</label>
+                <div class="input-wrap">
+                    <input id="cur_ctc" placeholder="0" />
+                </div>
+            </div>
+
+            <div class="field-wrap">
+                <label>Expected CTC*</label>
+                <div class="input-wrap">
+                    <input id="exp_ctc" placeholder="0" />
+                </div>
+            </div>
+
+            <div class="field-wrap">
+                <label>Mobile number*</label>
+                <div class="input-wrap">
+                    <input id="mobile" placeholder="88xxxxxxxxx" />
+                </div>
+            </div>
+
+            <div class="field-wrap">
+                <label>Education*</label>
+                <select id="edu">
+                    <option value="">Select Education</option>
+                    <option value="B.Tech">B.Tech / B.E.</option>
+                    <option value="Masters">Masters / M.Tech</option>
+                </select>
+            </div>
+        </form>
+    </body>
+    </html>
+    """
+    agent = BrowserAgent(headless=True)
+    try:
+        agent.start()
+        agent.page.set_content(html)
+
+        profile = load_resume_profile("config/resume.example.json")
+        profile.personal.phone = "+91 8432412005"
+        profile.personal.current_ctc = "0"
+        profile.personal.expected_ctc = "7"
+        profile.personal.total_experience_years = "0.6"
+
+        scanner = DOMScanner(agent.page)
+        fields = scanner.scan_form_fields()
+
+        filler = FormFiller(agent.page, profile)
+        result = filler.fill_all(fields)
+
+        assert len(result.filled_fields) == 5, f"Expected 5 filled fields, got {len(result.filled_fields)}"
+        assert agent.page.input_value("#cur_ctc") == "0"
+        assert agent.page.input_value("#exp_ctc") == "7"
+        assert agent.page.input_value("#exp") == "0.6"
+        assert "8432412005" in agent.page.input_value("#mobile")
+        assert agent.page.input_value("#edu") == "B.Tech"
+        print("[test] Realistic CTC, Mobile, Experience, Education test passed.")
+    finally:
+        agent.close()
+
+
 if __name__ == "__main__":
     test_form_filler_matching_and_filling()
     test_form_filler_disclosures_and_select()
+    test_form_filler_ctc_mobile_experience_education()
 
 

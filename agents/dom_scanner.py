@@ -75,10 +75,12 @@ class DOMScanner:
             function findLabel(element) {
                 // 1. Label tag with for attribute
                 if (element.id) {
-                    const labelEl = document.querySelector(`label[for="${element.id}"]`);
-                    if (labelEl && labelEl.innerText.trim()) {
-                        return labelEl.innerText.trim();
-                    }
+                    try {
+                        const labelEl = document.querySelector(`label[for="${CSS.escape(element.id)}"]`);
+                        if (labelEl && labelEl.innerText.trim()) {
+                            return labelEl.innerText.trim();
+                        }
+                    } catch (e) {}
                 }
                 // 2. Parent label tag
                 const parentLabel = element.closest('label');
@@ -96,13 +98,38 @@ class DOMScanner:
                         return byEl.innerText.trim();
                     }
                 }
-                // 4. Preceding sibling or parent container heading/text
-                const prevEl = element.previousElementSibling;
-                if (prevEl && (prevEl.tagName === 'LABEL' || prevEl.tagName === 'SPAN' || prevEl.tagName === 'P')) {
-                    if (prevEl.innerText.trim()) return prevEl.innerText.trim();
+                // 4. Preceding siblings of element
+                let prev = element.previousElementSibling;
+                while (prev) {
+                    const txt = prev.innerText ? prev.innerText.trim() : '';
+                    if (txt && txt.length < 80) return txt;
+                    prev = prev.previousElementSibling;
+                }
+                // 5. Look inside the immediate field container without crossing into sibling fields
+                let curr = element.parentElement;
+                while (curr && curr.tagName !== 'FORM' && curr.tagName !== 'BODY') {
+                    // Check if current wrapper has a label or title that specifically belongs to this field
+                    const labels = curr.querySelectorAll('label, [class*="label" i], [class*="title" i], [class*="heading" i], [data-qa*="label" i]');
+                    if (labels.length === 1 && !labels[0].contains(element) && labels[0] !== element) {
+                        const txt = labels[0].innerText ? labels[0].innerText.trim() : '';
+                        if (txt && txt.length < 80) return txt;
+                    }
+                    // Check if current container has a previous element sibling with label text
+                    if (curr.previousElementSibling) {
+                        const pPrev = curr.previousElementSibling;
+                        if (pPrev.tagName === 'LABEL' || pPrev.matches?.('[class*="label" i]')) {
+                            const txt = pPrev.innerText ? pPrev.innerText.trim() : '';
+                            if (txt && txt.length < 80) return txt;
+                        }
+                    }
+                    // If curr contains multiple inputs, stop walking up so we don't grab a sibling field's label
+                    if (curr.querySelectorAll('input:not([type="hidden"]), textarea, select').length > 1) {
+                        break;
+                    }
+                    curr = curr.parentElement;
                 }
 
-                // 5. Placeholder or name fallback
+                // 6. Placeholder or name fallback
                 return element.getAttribute('placeholder') || element.getAttribute('name') || '';
             }
 

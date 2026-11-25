@@ -1,5 +1,6 @@
 """Rule-based form filler that maps candidate resume profile data into detected form fields."""
 
+import re
 from typing import Dict, List, Optional, Tuple
 from pydantic import BaseModel, Field
 from playwright.sync_api import Page
@@ -59,9 +60,20 @@ class FormFiller:
         if any(token in text_tokens for token in ["email", "e-mail"]):
             return ("email", p.email)
 
-        # Phone
-        if any(token in text_tokens for token in ["phone", "mobile", "cell", "contact number", "telephone"]):
-            return ("phone", p.phone)
+        # Phone / Mobile
+        if field.field_type == "tel" or any(token in text_tokens for token in ["phone", "mobile", "mobile number", "cell", "contact number", "contact", "telephone", "88xx", "99xx", "xxxx"]):
+            clean_digits = re.sub(r"\D", "", p.phone or "")
+            if clean_digits.startswith("91") and len(clean_digits) == 12:
+                ten_digits = clean_digits[2:]
+            elif len(clean_digits) >= 10:
+                ten_digits = clean_digits[-10:]
+            else:
+                ten_digits = clean_digits
+
+            # If placeholder or pattern suggests 10 digits without country code
+            if any(k in text_tokens for k in ["88xx", "99xx", "xxxx", "mobile", "10 digit"]):
+                return ("phone", ten_digits)
+            return ("phone", p.phone or ten_digits)
 
         # LinkedIn
         if "linkedin" in text_tokens and p.linkedin:
@@ -75,21 +87,28 @@ class FormFiller:
         if any(token in text_tokens for token in ["portfolio", "website", "url", "personal site"]) and p.portfolio:
             return ("portfolio", p.portfolio)
 
-        # Expected CTC / Salary
-        if any(token in text_tokens for token in ["expected ctc", "expected salary", "desired salary", "salary expectation", "ectc"]):
-            if p.expected_ctc:
-                return ("expected_ctc", p.expected_ctc)
+        # Expected CTC / Salary (Checked BEFORE Current CTC)
+        if any(token in text_tokens for token in ["expected ctc", "expected salary", "desired salary", "salary expectation", "ectc", "expected"]):
+            if p.expected_ctc is not None and str(p.expected_ctc).strip() != "":
+                return ("expected_ctc", str(p.expected_ctc))
             return None
 
-        # Current CTC / Salary
-        if any(token in text_tokens for token in ["current ctc", "current salary", "present salary", "present ctc", "ctc", "compensation"]):
-            if p.current_ctc:
-                return ("current_ctc", p.current_ctc)
+        # Current CTC / Salary (Ensure 'expected' or 'desired' is NOT in tokens)
+        if "expected" not in text_tokens and "desir" not in text_tokens and any(token in text_tokens for token in ["current ctc", "current salary", "present salary", "present ctc", "current", "ctc", "compensation", "salary"]):
+            if p.current_ctc is not None and str(p.current_ctc).strip() != "":
+                return ("current_ctc", str(p.current_ctc))
             return None
 
         # Notice Period
         if any(token in text_tokens for token in ["notice period", "notice", "availability to join", "how soon can you join", "joining time"]):
             return ("notice_period", p.notice_period or "Immediate")
+
+        # Education / Degree
+        if any(token in text_tokens for token in ["education", "degree", "highest qualification", "qualification"]):
+            edu_val = "Bachelors"
+            if self.profile.education and len(self.profile.education) > 0:
+                edu_val = self.profile.education[0].degree
+            return ("education", edu_val)
 
         # City
         if "city" in text_tokens:
@@ -122,12 +141,12 @@ class FormFiller:
                 return ("current_company", comp_val)
 
         # Years of Experience
-        if any(token in text_tokens for token in ["years of experience", "total experience", "relevant experience", "experience in years"]):
+        if any(token in text_tokens for token in ["years of experience", "total experience", "relevant experience", "experience in years", "experience", "yoe", "years"]):
             exp_val = p.total_experience_years
             if not exp_val and self.profile.experience:
                 exp_val = str(len(self.profile.experience))
             if exp_val:
-                return ("total_experience", exp_val)
+                return ("total_experience", str(exp_val))
 
         # Location / Address / City general
         if any(token in text_tokens for token in ["location", "current location"]) and p.location:
@@ -201,15 +220,37 @@ class FormFiller:
                             if val_lower == opt_clean or opt_clean.startswith(val_lower) or val_lower in opt_clean:
                                 matched_opt = opt
                                 break
+                            # Education specific matching
+                            if any(w in val_lower for w in ["bachelor", "graduate", "b.tech", "degree", "be", "b.s", "bs", "computer science", "bca", "engineering", "b.sc"]):
+                                if any(w in opt_clean for w in ["bachelor", "b.tech", "b.e", "undergraduate", "graduate", "graduation", "degree"]):
+                                    matched_opt = opt
+                                    break
                     if matched_opt:
-                        self.page.select_option(field.selector, label=matched_opt)
+                        try:
+                            self.page.select_option(field.selector, label=matched_opt, timeout=2000)
+                        except Exception:
+                            try:
+                                self.page.select_option(field.selector, value=matched_opt, timeout=2000)
+                            except Exception:
+                                pass
                     else:
                         try:
-                            self.page.select_option(field.selector, label=value_to_fill)
+                            self.page.select_option(field.selector, label=value_to_fill, timeout=2000)
                         except Exception:
-                            self.page.select_option(field.selector, value=value_to_fill)
+                            try:
+                                self.page.select_option(field.selector, value=value_to_fill, timeout=2000)
+                            except Exception:
+                                pass
                 else:
-                    self.page.fill(field.selector, value_to_fill)
+                    try:
+                        self.page.fill(field.selector, str(value_to_fill))
+                    except Exception as fill_err:
+                        # If fill failed (e.g. phone with +91 on a number-only input), retry with clean 10 digits
+                        clean_digits = re.sub(r"\D", "", str(value_to_fill))
+                        if clean_digits:
+                            self.page.fill(field.selector, clean_digits[-10:])
+                        else:
+                            raise fill_err
 
                 record = FilledFieldRecord(
                     field_name=field.name,
