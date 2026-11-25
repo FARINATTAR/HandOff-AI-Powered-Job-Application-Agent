@@ -288,11 +288,48 @@ def test_form_filler_salary_breakdown():
         agent.close()
 
 
+def test_form_filler_email_not_confused_with_username():
+    """Ensure an email input with id/name 'username' is filled with email, not full name."""
+    html = """
+    <html>
+    <body>
+        <form>
+            <label for="username">Email</label>
+            <input type="text" id="username" name="username" placeholder="Email" />
+        </form>
+    </body>
+    </html>
+    """
+    agent = BrowserAgent(headless=True)
+    try:
+        agent.start()
+        agent.page.set_content(html)
+
+        profile = load_resume_profile("config/resume.example.json")
+        profile.personal.email = "farinattar91@gmail.com"
+        profile.personal.first_name = "Farin"
+        profile.personal.last_name = "Attar"
+
+        scanner = DOMScanner(agent.page)
+        fields = scanner.scan_form_fields()
+
+        filler = FormFiller(agent.page, profile)
+        result = filler.fill_all(fields)
+
+        assert len(result.filled_fields) == 1
+        assert agent.page.input_value("#username") == "farinattar91@gmail.com"
+        assert agent.page.input_value("#username") != "Farin Attar"
+        print("[test] Email with username id test passed successfully.")
+    finally:
+        agent.close()
+
+
 if __name__ == "__main__":
     test_form_filler_matching_and_filling()
     test_form_filler_disclosures_and_select()
     test_form_filler_ctc_mobile_experience_education()
     test_form_filler_cover_letter_empty_and_location()
     test_form_filler_salary_breakdown()
+    test_form_filler_email_not_confused_with_username()
 
 

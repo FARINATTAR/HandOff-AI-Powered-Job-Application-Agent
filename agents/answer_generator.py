@@ -142,6 +142,14 @@ class AnswerGenerator:
         if any(b in label_text for b in bot_indicators):
             return False
 
+        # Resume paste / CV textarea blacklist - NEVER inject subjective essay answers into resume paste!
+        resume_indicators = [
+            "resume", "resumepaste", "paste resume", "copy and paste resume", "paste_resume",
+            "cv", "curriculum vitae"
+        ]
+        if any(r in label_text for r in resume_indicators):
+            return False
+
         # Strictly cover letter titled fields - Candidate requested to leave cover letter empty
         clean_label = (field.label or "").strip().lower()
         if clean_label in ["cover letter", "cover letter (optional)", "paste cover letter", "upload cover letter"]:

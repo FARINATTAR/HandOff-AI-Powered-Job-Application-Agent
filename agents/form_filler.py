@@ -50,15 +50,15 @@ class FormFiller:
         if any(token in text_tokens for token in ["last name", "lastname", "last_name", "surname", "family name", "lname"]):
             return ("last_name", p.last_name)
 
-        # Full Name (only if not specific first/last)
-        if any(token in text_tokens for token in ["full name", "your name", "candidate name", "legal name"]) or (
-            "name" in text_tokens and "company" not in text_tokens and "school" not in text_tokens
-        ):
-            return ("full_name", p.full_name)
-
-        # Email
-        if any(token in text_tokens for token in ["email", "e-mail"]):
+        # Email (Checked BEFORE Full Name to prevent 'username' from false-matching)
+        if field.field_type == "email" or any(token in text_tokens for token in ["email", "e-mail", "electronic mail"]):
             return ("email", p.email)
+
+        # Full Name (Strict phrase or explicit label to avoid matching 'username', 'filename', etc.)
+        if "user" not in text_tokens and any(token in text_tokens for token in ["full name", "fullname", "full_name", "your name", "candidate name", "legal name", "applicant name", "complete name"]):
+            return ("full_name", p.full_name)
+        elif (field.label or "").strip().lower() in ["name", "name*", "name *", "full name", "full name*"] and "user" not in text_tokens:
+            return ("full_name", p.full_name)
 
         # Phone / Mobile
         if field.field_type == "tel" or any(token in text_tokens for token in ["phone", "mobile", "mobile number", "cell", "contact number", "contact", "telephone", "88xx", "99xx", "xxxx"]):

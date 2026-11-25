@@ -136,6 +136,15 @@ class DOMScanner:
             // Scan input, textarea, select
             const elements = document.querySelectorAll('input:not([type="hidden"]), textarea, select');
             elements.forEach((el) => {
+                // Ignore inputs inside an "already registered" login box if it contains a password field
+                const loginContainer = el.closest('form, div[class*="login" i], div[id*="login" i], div[class*="registered" i]');
+                if (loginContainer && loginContainer.querySelector('input[type="password"]')) {
+                    const cText = (loginContainer.innerText || '').toLowerCase();
+                    if (cText.includes('already registered') || cText.includes('existing user') || cText.includes('already have an account')) {
+                        return;
+                    }
+                }
+
                 const tag = el.tagName.toLowerCase();
                 const typeAttr = (el.getAttribute('type') || '').toLowerCase();
                 let fieldType = 'text';
@@ -192,6 +201,9 @@ class DOMScanner:
             // Priority 1: True submit buttons or explicit submit text
             for (const btn of buttons) {
                 const text = (btn.innerText || btn.value || '').toLowerCase().trim();
+                if (text.includes('log in') || text.includes('sign in') || text === 'login' || text === 'signin') {
+                    continue;
+                }
                 const isExplicitSubmit = btn.type === 'submit' || 
                                          text === 'submit application' || 
                                          text === 'submit' || 
@@ -220,6 +232,9 @@ class DOMScanner:
             // Priority 2: General apply or continue buttons
             for (const btn of buttons) {
                 const text = (btn.innerText || btn.value || '').toLowerCase().trim();
+                if (text.includes('log in') || text.includes('sign in') || text === 'login' || text === 'signin') {
+                    continue;
+                }
                 const isGeneral = text.includes('submit') || text.includes('apply') || text.includes('continue') || text.includes('next');
                 if (isGeneral) {
                     const rawText = btn.innerText ? btn.innerText.trim() : (btn.value || 'Apply');

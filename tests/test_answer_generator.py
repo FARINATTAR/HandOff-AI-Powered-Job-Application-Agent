@@ -67,16 +67,24 @@ def test_answer_generator_context_and_formatting():
             label="Cover Letter",
             selector="#cover-letter-txt",
         ),
+        FormField(
+            element_id="resumePaste",
+            field_type="textarea",
+            name="resumePaste",
+            label="Paste Resume",
+            selector="#resumePaste",
+        ),
     ]
     answers_map = generator.generate_answers_for_fields(unmapped, profile)
     assert "#cover-letter" in answers_map
     assert len(answers_map["#cover-letter"]) > 10
-    # Factual fields, Captcha tokens, and Cover Letter fields MUST NOT be injected with essay sentences!
+    # Factual fields, Captcha tokens, Cover Letter, and Resume Paste fields MUST NOT be injected with essay sentences!
     assert "#ctc-input" not in answers_map, "CTC input should never be treated as subjective question"
     assert "#addr-input" not in answers_map, "Address input should never be treated as subjective question"
     assert "#notice-input" not in answers_map, "Notice period should never be treated as subjective question"
     assert "#g-recaptcha-response-10000" not in answers_map, "reCAPTCHA should never be treated as subjective question"
     assert "#cover-letter-txt" not in answers_map, "Cover Letter should be left empty"
+    assert "#resumePaste" not in answers_map, "Resume Paste box should never be answered by AI"
 
     # 4. Check custom AI instructions and disclosures
     profile.personal.custom_ai_instructions = "I have 3 years of building high throughput APIs in FastAPI."
