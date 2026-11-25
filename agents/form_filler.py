@@ -42,6 +42,19 @@ class FormFiller:
 
         p = self.profile.personal
 
+        # ── LOGIN / AUTH FIELD BLACKLIST ──────────────────────────────────
+        # NEVER fill password, login, signup, OTP, verification, or captcha fields
+        auth_blacklist = [
+            "password", "passwd", "pass_word", "confirm password", "new password",
+            "login", "log in", "signin", "sign in", "sign_in",
+            "otp", "verification code", "verify", "2fa", "mfa", "token",
+            "captcha", "recaptcha", "g-recaptcha"
+        ]
+        if any(b in text_tokens for b in auth_blacklist):
+            return None
+        if field.field_type == "password":
+            return None
+
         # First Name
         if any(token in text_tokens for token in ["first name", "firstname", "first_name", "given name", "fname"]):
             return ("first_name", p.first_name)
@@ -217,6 +230,40 @@ class FormFiller:
 
         return None
 
+    @staticmethod
+    def _validate_value_for_field(field: FormField, data_key: str, value: str) -> bool:
+        """Sanity check: does the value make sense for this field type?
+        Prevents filling email fields with names, phone with emails, etc."""
+        text_tokens = " ".join([
+            field.name or "", field.label or "", field.placeholder or "", field.element_id or ""
+        ]).lower()
+        val = str(value).strip()
+
+        # Email field must contain @ sign
+        if field.field_type == "email" or data_key == "email":
+            if "@" not in val:
+                return False
+
+        # Phone/tel field must be mostly digits
+        if field.field_type == "tel" or data_key == "phone":
+            digits = re.sub(r"\D", "", val)
+            if len(digits) < 7:
+                return False
+
+        # If field asks for email but we're about to fill a name → reject
+        if any(w in text_tokens for w in ["email", "e-mail"]) and "@" not in val:
+            return False
+
+        # If field asks for phone but value has @ → reject (it's an email)
+        if any(w in text_tokens for w in ["phone", "mobile", "cell", "tel"]) and "@" in val:
+            return False
+
+        # If the field is a password field → never fill
+        if field.field_type == "password":
+            return False
+
+        return True
+
     def fill_all(self, detected_fields: List[FormField]) -> FormFillResult:
         """Fill all matched fields on the page and track unmapped ones."""
         filled_records: List[FilledFieldRecord] = []
@@ -232,6 +279,12 @@ class FormFiller:
                 continue
 
             data_key, value_to_fill = match
+
+            # Sanity guardrail: reject value if it doesn't make sense for this field type
+            if not self._validate_value_for_field(field, data_key, str(value_to_fill)):
+                print(f"[form_filler] SANITY REJECTED: '{data_key}' value '{value_to_fill}' doesn't match field '{field.label or field.name}' (type={field.field_type}). Skipping.")
+                unmapped.append(field)
+                continue
 
             try:
                 if field.field_type == "file":

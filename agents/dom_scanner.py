@@ -225,8 +225,8 @@ class DOMScanner:
                 return element.getAttribute('placeholder') || element.getAttribute('name') || '';
             }
 
-            // Scan input, textarea, select
-            const elements = document.querySelectorAll('input:not([type="hidden"]), textarea, select');
+            // Scan input, textarea, select (excluding password, hidden, and login fields)
+            const elements = document.querySelectorAll('input:not([type="hidden"]):not([type="password"]), textarea, select');
             elements.forEach((el) => {
                 // Ignore inputs inside an "already registered" login box if it contains a password field
                 const loginContainer = el.closest('form, div[class*="login" i], div[id*="login" i], div[class*="registered" i]');
