@@ -88,16 +88,21 @@ class FormFiller:
             return ("portfolio", p.portfolio)
 
         # Expected CTC / Salary (Checked BEFORE Current CTC)
-        if any(token in text_tokens for token in ["expected ctc", "expected salary", "desired salary", "salary expectation", "ectc", "expected"]):
-            if p.expected_ctc is not None and str(p.expected_ctc).strip() != "":
-                return ("expected_ctc", str(p.expected_ctc))
+        # Common-sense sanity guard: Expected CTC can NEVER be 0!
+        if any(token in text_tokens for token in ["expected ctc", "expected salary", "desired salary", "salary expectation", "ectc", "expected", "desired"]):
+            exp_val = str(p.expected_ctc or "").strip()
+            if exp_val and exp_val != "0":
+                return ("expected_ctc", exp_val)
             return None
 
-        # Current CTC / Salary (Ensure 'expected' or 'desired' is NOT in tokens)
-        if "expected" not in text_tokens and "desir" not in text_tokens and any(token in text_tokens for token in ["current ctc", "current salary", "present salary", "present ctc", "current", "ctc", "compensation", "salary"]):
-            if p.current_ctc is not None and str(p.current_ctc).strip() != "":
-                return ("current_ctc", str(p.current_ctc))
-            return None
+        # Current CTC / Salary (Ensure 'expected' or 'desired' is strictly absent)
+        if "expected" not in text_tokens and "desir" not in text_tokens:
+            if any(token in text_tokens for token in ["current ctc", "current salary", "present salary", "present ctc", "current", "fixed ctc"]) or (
+                ("ctc" in text_tokens or "salary" in text_tokens or "compensation" in text_tokens)
+            ):
+                if p.current_ctc is not None and str(p.current_ctc).strip() != "":
+                    return ("current_ctc", str(p.current_ctc).strip())
+                return None
 
         # Notice Period
         if any(token in text_tokens for token in ["notice period", "notice", "availability to join", "how soon can you join", "joining time"]):
