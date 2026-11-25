@@ -247,10 +247,52 @@ def test_form_filler_cover_letter_empty_and_location():
                 pass
 
 
+def test_form_filler_salary_breakdown():
+    """Verify Fixed Salary, Variable Pay, and ESOPs breakdown fields are properly filled."""
+    html = """
+    <html>
+    <body>
+        <form>
+            <label for="fixed-sal">Fixed Salary (Lakhs)</label>
+            <input type="text" id="fixed-sal" name="fixed_salary" placeholder="Your base annual salary" />
+
+            <label for="var-sal">Variable (Lakhs)</label>
+            <input type="text" id="var-sal" name="variable_salary" placeholder="Performance bonus" />
+
+            <label for="esops-val">ESOPs (Lakhs)</label>
+            <input type="text" id="esops-val" name="esops" placeholder="Total ESOP value" />
+        </form>
+    </body>
+    </html>
+    """
+    agent = BrowserAgent(headless=True)
+    try:
+        agent.start()
+        agent.page.set_content(html)
+
+        profile = load_resume_profile("config/resume.example.json")
+        profile.personal.current_ctc = "0"
+
+        scanner = DOMScanner(agent.page)
+        fields = scanner.scan_form_fields()
+
+        filler = FormFiller(agent.page, profile)
+        result = filler.fill_all(fields)
+
+        assert len(result.filled_fields) == 3
+        assert agent.page.input_value("#fixed-sal") == "0"
+        assert agent.page.input_value("#var-sal") == "0"
+        assert agent.page.input_value("#esops-val") == "0"
+        print("[test] Salary breakdown test passed successfully.")
+    finally:
+        agent.close()
+
+
 if __name__ == "__main__":
     test_form_filler_matching_and_filling()
     test_form_filler_disclosures_and_select()
     test_form_filler_ctc_mobile_experience_education()
     test_form_filler_cover_letter_empty_and_location()
+    test_form_filler_salary_breakdown()
 
 

@@ -95,9 +95,26 @@ class FormFiller:
                 return ("expected_ctc", exp_val)
             return None
 
+        # Salary Breakdown: Variable Pay / Bonus
+        if any(token in text_tokens for token in ["variable", "variable pay", "performance bonus", "retention bonus", "joining bonus", "bonus"]):
+            var_val = getattr(p, "variable_pay", "0") or "0"
+            return ("variable_pay", str(var_val))
+
+        # Salary Breakdown: ESOPs / Stocks / Equity
+        if any(token in text_tokens for token in ["esop", "esops", "stock options", "equity", "stock value", "stocks"]):
+            esop_val = getattr(p, "esops", "0") or "0"
+            return ("esops", str(esop_val))
+
+        # Salary Breakdown: Fixed Salary / Base Salary
+        if any(token in text_tokens for token in ["fixed salary", "base salary", "base annual salary", "fixed ctc", "base pay", "fixed"]):
+            if "expected" in text_tokens or "desir" in text_tokens:
+                return ("expected_fixed", str(p.expected_ctc or "7"))
+            fix_val = getattr(p, "fixed_salary", None) or p.current_ctc or "0"
+            return ("fixed_salary", str(fix_val))
+
         # Current CTC / Salary (Ensure 'expected' or 'desired' is strictly absent)
         if "expected" not in text_tokens and "desir" not in text_tokens:
-            if any(token in text_tokens for token in ["current ctc", "current salary", "present salary", "present ctc", "current", "fixed ctc"]) or (
+            if any(token in text_tokens for token in ["current ctc", "current salary", "present salary", "present ctc", "current"]) or (
                 ("ctc" in text_tokens or "salary" in text_tokens or "compensation" in text_tokens)
             ):
                 if p.current_ctc is not None and str(p.current_ctc).strip() != "":
