@@ -325,12 +325,12 @@ class FormFiller:
                                 pass
                 else:
                     try:
-                        self.page.fill(field.selector, str(value_to_fill))
+                        self.page.fill(field.selector, str(value_to_fill), timeout=5000)
                     except Exception as fill_err:
                         # If fill failed (e.g. phone with +91 on a number-only input), retry with clean 10 digits
                         clean_digits = re.sub(r"\D", "", str(value_to_fill))
                         if clean_digits:
-                            self.page.fill(field.selector, clean_digits[-10:])
+                            self.page.fill(field.selector, clean_digits[-10:], timeout=5000)
                         else:
                             raise fill_err
 

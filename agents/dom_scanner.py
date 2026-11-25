@@ -141,10 +141,17 @@ class DOMScanner:
                 '[data-qa="apply-button"]',
                 '#apply-btn',
             ]
+            if is_resume_gateway:
+                return False
+
+            sso_skip = ("linkedin", "seek", "indeed", "google", "apple", "facebook", "sign in", "log in")
             for sel in triggers:
                 try:
                     loc = self.page.locator(sel).first
                     if loc.is_visible(timeout=500):
+                        btn_txt = (loc.inner_text(timeout=500) or "").lower()
+                        if any(s in btn_txt for s in sso_skip):
+                            continue
                         print(f"[dom_scanner] Detected landing page apply trigger: '{sel}'. Clicking to open form...")
                         loc.click()
                         self.page.wait_for_timeout(2000)
@@ -228,6 +235,18 @@ class DOMScanner:
             // Scan input, textarea, select (excluding password, hidden, and login fields)
             const elements = document.querySelectorAll('input:not([type="hidden"]):not([type="password"]), textarea, select');
             elements.forEach((el) => {
+                const tag = el.tagName.toLowerCase();
+                const typeAttr = (el.getAttribute('type') || '').toLowerCase();
+
+                // Skip invisible/hidden elements (e.g., inactive steps in multi-step SPAs)
+                // Keep file inputs even if visually hidden behind a custom upload button
+                if (typeAttr !== 'file') {
+                    const style = window.getComputedStyle(el);
+                    if (style.display === 'none' || style.visibility === 'hidden' || el.offsetParent === null) {
+                        return;
+                    }
+                }
+
                 // Ignore inputs inside an "already registered" login box if it contains a password field
                 const loginContainer = el.closest('form, div[class*="login" i], div[id*="login" i], div[class*="registered" i]');
                 if (loginContainer && loginContainer.querySelector('input[type="password"]')) {
@@ -237,8 +256,6 @@ class DOMScanner:
                     }
                 }
 
-                const tag = el.tagName.toLowerCase();
-                const typeAttr = (el.getAttribute('type') || '').toLowerCase();
                 let fieldType = 'text';
 
                 if (tag === 'textarea') {
@@ -288,7 +305,10 @@ class DOMScanner:
         """Detect primary submit or continue button on the form."""
         js_btn_extractor = """
         () => {
-            const buttons = Array.from(document.querySelectorAll('button, input[type="submit"], input[type="button"], a[role="button"]'));
+            const buttons = Array.from(document.querySelectorAll('button, input[type="submit"], input[type="button"], a[role="button"]')).filter(btn => {
+                const style = window.getComputedStyle(btn);
+                return style.display !== 'none' && style.visibility !== 'hidden' && btn.offsetParent !== null;
+            });
             
             // Priority 1: True submit buttons or explicit submit text
             for (const btn of buttons) {
@@ -324,7 +344,12 @@ class DOMScanner:
             // Priority 2: General apply or continue buttons
             for (const btn of buttons) {
                 const text = (btn.innerText || btn.value || '').toLowerCase().trim();
-                if (text.includes('log in') || text.includes('sign in') || text === 'login' || text === 'signin') {
+                if (
+                    text.includes('log in') || text.includes('sign in') ||
+                    text === 'login' || text === 'signin' ||
+                    text.includes('linkedin') || text.includes('seek') ||
+                    text.includes('indeed') || text.includes('google')
+                ) {
                     continue;
                 }
                 const isGeneral = text.includes('submit') || text.includes('apply') || text.includes('continue') || text.includes('next');

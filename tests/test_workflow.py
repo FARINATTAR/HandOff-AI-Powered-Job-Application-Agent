@@ -71,3 +71,56 @@ def test_workflow_graph_compilation_and_execution():
 if __name__ == "__main__":
     test_workflow_graph_compilation_and_execution()
 
+
+MULTI_STEP_FORM = """
+<!DOCTYPE html>
+<html>
+<head><title>Multi-Step Portal</title></head>
+<body>
+    <div id="step1">
+        <label for="first_name">First Name</label>
+        <input type="text" id="first_name" name="first_name" />
+        <label for="last_name">Last Name</label>
+        <input type="text" id="last_name" name="last_name" />
+        <button type="button" id="next-btn" onclick="document.getElementById('step1').style.display='none'; document.getElementById('step2').style.display='block';">Save &amp; Continue</button>
+    </div>
+    <div id="step2" style="display:none;">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" />
+        <label for="about">Why should we hire you?</label>
+        <textarea id="about" name="about_you"></textarea>
+        <button type="submit" id="submit-app">Submit Application</button>
+    </div>
+</body>
+</html>
+"""
+
+
+def test_multi_step_workflow():
+    app = build_application_workflow()
+    data_url = "data:text/html," + MULTI_STEP_FORM.replace("\n", "").replace("  ", "")
+
+    initial_state: HandOffState = {
+        "job_url": data_url,
+        "resume_path": "config/resume.example.json",
+        "job_description": "Backend Python role.",
+        "user_approved": False,
+    }
+
+    final_state = app.invoke(initial_state)
+
+    try:
+        assert final_state["status"] == "reviewed"
+        filled_keys = {f.get("field_name") or f.get("label") for f in final_state["filled_fields"]}
+        assert "first_name" in filled_keys, f"Step 1 first_name missing from {filled_keys}"
+        assert "email" in filled_keys, f"Step 2 email missing from {filled_keys}"
+        assert len(final_state["generated_answers"]) >= 1, "Expected Step 2 subjective answer"
+        assert final_state.get("submit_button") is not None, "Expected final submit button detected"
+        print("[test] Multi-step workflow test passed successfully.")
+    finally:
+        if "browser_agent" in final_state and final_state["browser_agent"]:
+            final_state["browser_agent"].close()
+        if os.path.exists("debug_screenshot.png"):
+            os.remove("debug_screenshot.png")
+
+

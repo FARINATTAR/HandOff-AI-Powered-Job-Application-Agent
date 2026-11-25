@@ -111,8 +111,50 @@ def node_vision_fallback(state: HandOffState) -> Dict[str, Any]:
     }
 
 
+def _detect_next_step_button(page) -> str:
+    """Find a 'Next', 'Continue', 'Save & Continue' button on a multi-step form page.
+    Returns the selector string if found, else empty string."""
+    next_triggers = [
+        'button:has-text("Save & Continue")',
+        'button:has-text("Save and Continue")',
+        'button:has-text("Next")',
+        'button:has-text("Continue")',
+        'button:has-text("Proceed")',
+        'input[type="submit"][value*="Next" i]',
+        'input[type="submit"][value*="Continue" i]',
+        'input[type="submit"][value*="Save" i]',
+        'a:has-text("Next")',
+        'a:has-text("Continue")',
+        'button:has-text("Save & Next")',
+    ]
+    for sel in next_triggers:
+        try:
+            loc = page.locator(sel).last
+            if loc.is_visible(timeout=500) and not loc.is_disabled(timeout=300):
+                txt = (loc.inner_text(timeout=300) or "").lower()
+                if any(bad in txt for bad in ("linkedin", "seek", "log in", "sign in")):
+                    continue
+                return sel
+        except Exception:
+            continue
+    return ""
+
+
+def _is_final_review_page(page) -> bool:
+    """Check if the current page looks like a final review/summary page (no more Next buttons)."""
+    try:
+        page_text = page.evaluate("() => (document.body ? document.body.innerText.toLowerCase() : '')")
+        final_indicators = ["review and submit", "review your application", "review & submit",
+                            "confirm submission", "ready to submit", "application summary"]
+        return any(ind in page_text for ind in final_indicators)
+    except Exception:
+        return False
+
+
 def node_fill_form(state: HandOffState) -> Dict[str, Any]:
-    """Node: Match and fill detected fields using the candidate resume profile."""
+    """Node: Match and fill detected fields using the candidate resume profile.
+    Supports multi-step forms: fills current step, clicks Next/Continue, and repeats
+    until there are no more steps or max iterations reached."""
     agent: BrowserAgent = state["browser_agent"]
     profile = load_resume_profile(state.get("resume_path"))
     raw_fields = [FormField(**f) for f in state.get("detected_fields", [])]
@@ -121,7 +163,6 @@ def node_fill_form(state: HandOffState) -> Dict[str, Any]:
     resume_file = state.get("resume_file_path")
     if not resume_file and os.path.exists("uploads"):
         candidate_first = (profile.personal.first_name or "").lower()
-        # Find real resume files (.pdf, .docx), ignoring test / sample files
         real_resumes = []
         for fname in os.listdir("uploads"):
             fn_lower = fname.lower()
@@ -132,7 +173,6 @@ def node_fill_form(state: HandOffState) -> Dict[str, Any]:
             real_resumes.append(os.path.join("uploads", fname))
 
         if real_resumes:
-            # Sort with preference for candidate name match, then by modification time
             real_resumes.sort(
                 key=lambda x: (
                     1 if candidate_first and candidate_first in os.path.basename(x).lower() else 0,
@@ -143,7 +183,6 @@ def node_fill_form(state: HandOffState) -> Dict[str, Any]:
             resume_file = os.path.abspath(real_resumes[0])
             print(f"[node:fill_form] Auto-attached candidate resume: {resume_file}")
         else:
-            # Fallback to any non-test resume
             fallback_files = [
                 os.path.join("uploads", f) for f in os.listdir("uploads")
                 if not any(b in f.lower() for b in ["test", "sample", "dummy"]) and f.lower().endswith((".pdf", ".docx", ".txt"))
@@ -153,21 +192,120 @@ def node_fill_form(state: HandOffState) -> Dict[str, Any]:
                 resume_file = os.path.abspath(fallback_files[0])
                 print(f"[node:fill_form] Auto-attached fallback resume: {resume_file}")
 
+    all_filled = []
+    all_unmapped = []
+    all_generated_answers: Dict[str, str] = {}
+    max_steps = 8  # Safety limit to prevent infinite loops
+
+    # ── STEP 1: Fill current page fields ──
     filler = FormFiller(agent.page, profile, resume_file_path=resume_file)
     result = filler.fill_all(raw_fields)
+    all_filled.extend(result.filled_fields)
+    all_unmapped.extend(result.unmapped_fields)
+    step_count = 1
+    print(f"[node:fill_form] Step {step_count}: Filled {len(result.filled_fields)} fields.")
+
+    # ── MULTI-STEP LOOP: Click Next/Continue and fill subsequent pages ──
+    prev_url = agent.page.url
+    while step_count < max_steps:
+        # Check if this is the final review page
+        if _is_final_review_page(agent.page):
+            print(f"[node:fill_form] Reached final review page. Stopping multi-step loop.")
+            break
+
+        # Find a Next/Continue button
+        next_sel = _detect_next_step_button(agent.page)
+        if not next_sel:
+            break  # No next button = single-page form or already on last step
+
+        # Before leaving current step, answer any subjective questions visible on this step
+        current_step_unmapped = [f for f in result.unmapped_fields if AnswerGenerator.is_subjective_question(f)] if step_count == 1 else []
+        if current_step_unmapped:
+            gen = AnswerGenerator()
+            step_answers = gen.generate_answers_for_fields(
+                current_step_unmapped, profile, job_description=state.get("job_description")
+            )
+            for sel, text in step_answers.items():
+                try:
+                    agent.page.fill(sel, text)
+                    all_generated_answers[sel] = text
+                    print(f"[node:fill_form] Step {step_count}: Injected AI answer into '{sel}'")
+                except Exception:
+                    pass
+
+        # Click Next/Continue to advance
+        try:
+            print(f"[node:fill_form] Clicking '{next_sel}' to advance to next step...")
+            agent.page.locator(next_sel).last.click(timeout=3000)
+            agent.page.wait_for_timeout(2000)
+
+            # Wait for the page to change (URL or DOM content)
+            new_url = agent.page.url
+            if new_url == prev_url:
+                # URL didn't change, check if DOM changed (e.g. single-page app)
+                agent.page.wait_for_timeout(1000)
+
+            prev_url = agent.page.url
+            step_count += 1
+        except Exception as e:
+            print(f"[node:fill_form] Could not advance to next step: {e}")
+            break
+
+        # Scan the new page for fields
+        scanner = DOMScanner(agent.page)
+        new_fields = scanner.scan_form_fields()
+        if not new_fields:
+            print(f"[node:fill_form] Step {step_count}: No new fields found. Done with multi-step.")
+            break
+
+        print(f"[node:fill_form] Step {step_count}: Found {len(new_fields)} new fields. Filling...")
+
+        # Fill the new step's fields
+        step_filler = FormFiller(agent.page, profile, resume_file_path=resume_file)
+        step_result = step_filler.fill_all(new_fields)
+        all_filled.extend(step_result.filled_fields)
+        all_unmapped.extend(step_result.unmapped_fields)
+
+        # Also generate and inject AI answers for this step's unmapped fields
+        step_unmapped_questions = [f for f in step_result.unmapped_fields
+                                  if AnswerGenerator.is_subjective_question(f)]
+        if step_unmapped_questions:
+            gen = AnswerGenerator()
+            step_answers = gen.generate_answers_for_fields(
+                step_unmapped_questions, profile, job_description=state.get("job_description")
+            )
+            for sel, text in step_answers.items():
+                try:
+                    agent.page.fill(sel, text)
+                    all_generated_answers[sel] = text
+                    print(f"[node:fill_form] Step {step_count}: Injected AI answer into '{sel}'")
+                except Exception:
+                    pass
+
+        print(f"[node:fill_form] Step {step_count}: Filled {len(step_result.filled_fields)} fields.")
+
+    if step_count > 1:
+        print(f"[node:fill_form] Completed {step_count} form steps. Total filled: {len(all_filled)}")
+
+    # Rescan for the submit button on the current (final) page
+    final_scanner = DOMScanner(agent.page)
+    final_submit = final_scanner.find_submit_button()
 
     return {
-        "filled_fields": [r.model_dump() for r in result.filled_fields],
-        "unmapped_fields": [f.model_dump() for f in result.unmapped_fields],
+        "filled_fields": [r.model_dump() for r in all_filled],
+        "unmapped_fields": [f.model_dump() for f in all_unmapped],
+        "generated_answers": all_generated_answers,
+        "submit_button": final_submit.model_dump() if final_submit else state.get("submit_button"),
         "status": "fields_filled",
     }
 
 
 def node_generate_answers(state: HandOffState) -> Dict[str, Any]:
     """Node: Generate answers for subjective questions using LLM."""
-    unmapped = [FormField(**f) for f in state.get("unmapped_fields", [])]
+    already_answered = dict(state.get("generated_answers") or {})
+    unmapped = [FormField(**f) for f in state.get("unmapped_fields", []) if f.get("selector") not in already_answered]
     if not unmapped:
-        return {"generated_answers": {}, "status": "answers_skipped"}
+        return {"generated_answers": already_answered, "status": "answers_skipped" if not already_answered else "answers_generated"}
 
     agent: BrowserAgent = state["browser_agent"]
     profile = load_resume_profile(state.get("resume_path"))
@@ -184,8 +322,9 @@ def node_generate_answers(state: HandOffState) -> Dict[str, Any]:
         except Exception as e:
             print(f"[node:generate_answers] Could not inject answer into '{selector}': {e}")
 
+    already_answered.update(answers)
     return {
-        "generated_answers": answers,
+        "generated_answers": already_answered,
         "status": "answers_generated",
     }
 
