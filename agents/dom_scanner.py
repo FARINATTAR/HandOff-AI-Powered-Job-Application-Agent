@@ -1,5 +1,6 @@
 """DOM scanner module for extracting form fields, dropdowns, and buttons from web pages."""
 
+import os
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from playwright.sync_api import Page
@@ -25,11 +26,102 @@ class DOMScanner:
         self.page = page
 
     def reveal_form_if_needed(self) -> bool:
-        """If on a job description page where the form is hidden behind an 'Apply' button, click it to open."""
+        """If on a landing page, resume gateway, or where form is hidden behind a button, reveal it."""
         try:
+            # 1. Dismiss cookie banners if present so they don't block interactions
+            cookie_triggers = [
+                'button#onetrust-accept-btn-handler',
+                'button:has-text("Accept all")',
+                'button:has-text("Accept All")',
+                'button:has-text("Accept Cookies")',
+                'button:has-text("I Agree")',
+                'button:has-text("Allow All")',
+                '#cookie-accept',
+            ]
+            for sel in cookie_triggers:
+                try:
+                    loc = self.page.locator(sel).first
+                    if loc.is_visible(timeout=300):
+                        loc.click(timeout=1000)
+                        self.page.wait_for_timeout(400)
+                        break
+                except Exception:
+                    pass
+
+            # 2. Check for Resume Gateway / Method Selection (e.g. Phenom People / MetLife 'ApplicationMethods', Workday 'Select Your Resume')
+            is_resume_gateway = False
+            try:
+                curr_url = (self.page.url or "").lower()
+                page_text = self.page.evaluate("() => (document.body ? document.body.innerText.toLowerCase() : '')")
+                if "applicationmethods" in curr_url or "first time here" in page_text or "select your resume" in page_text or "choose a method" in page_text:
+                    is_resume_gateway = True
+            except Exception:
+                pass
+
+            if is_resume_gateway:
+                # Find candidate resume file in uploads/
+                resume_file = None
+                if os.path.exists("uploads"):
+                    resumes = []
+                    for fname in os.listdir("uploads"):
+                        fn_lower = fname.lower()
+                        if fn_lower.endswith((".pdf", ".docx")) and not any(b in fn_lower for b in ["test", "sample", "dummy"]):
+                            resumes.append(os.path.join("uploads", fname))
+                    if resumes:
+                        resumes.sort(key=lambda x: (1 if "farin" in os.path.basename(x).lower() else 0, os.path.getmtime(x)), reverse=True)
+                        resume_file = os.path.abspath(resumes[0])
+
+                if resume_file:
+                    print(f"[dom_scanner] Detected Resume Gateway. Auto-uploading '{resume_file}' via 'From Device' to advance to application form...")
+                    try:
+                        # Method A: Set input file directly if input[type="file"] exists
+                        file_inputs = self.page.locator('input[type="file"]')
+                        if file_inputs.count() > 0:
+                            file_inputs.first.set_input_files(resume_file)
+                            self.page.wait_for_timeout(1000)
+
+                        # Method B: Trigger via 'From Device' button click or file chooser
+                        from_dev_btn = self.page.locator('button:has-text("From Device"), [aria-label*="From Device" i], div:has-text("From Device"), button:has-text("Upload Resume"), a:has-text("From Device")').last
+                        if from_dev_btn.is_visible(timeout=1000):
+                            try:
+                                with self.page.expect_file_chooser(timeout=2000) as fc_info:
+                                    from_dev_btn.click(timeout=1500)
+                                fc = fc_info.value
+                                fc.set_files(resume_file)
+                            except Exception:
+                                pass
+
+                        # Wait for portal to process resume and advance to Step 2 (e.g. 'My Information')
+                        print("[dom_scanner] Resume attached to gateway. Waiting for application form to load...")
+                        for _ in range(8):
+                            self.page.wait_for_timeout(1500)
+                            u = (self.page.url or "").lower()
+                            has_real_fields = self.page.evaluate("""
+                                () => {
+                                    const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]), textarea'));
+                                    const joined = inputs.map(i => (i.name + ' ' + (i.placeholder || '') + ' ' + (i.id || '') + ' ' + (i.getAttribute('aria-label') || '')).toLowerCase()).join(' ');
+                                    return joined.includes('first') || joined.includes('last') || joined.includes('phone') || joined.includes('address') || joined.includes('city');
+                                }
+                            """)
+                            if "applicationmethods" not in u or has_real_fields:
+                                print(f"[dom_scanner] Successfully advanced past gateway to: {self.page.url}")
+                                return True
+                    except Exception as e:
+                        print(f"[dom_scanner] Resume gateway note: {e}")
+
+            # 3. Check if actual application form fields already exist (ignoring existing-user login boxes)
             has_form_fields = self.page.evaluate("""
                 () => {
-                    const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]), textarea, select'));
+                    const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]), textarea, select')).filter(el => {
+                        const loginBox = el.closest('form, div[class*="login" i], div[id*="login" i], div[class*="registered" i]');
+                        if (loginBox && loginBox.querySelector('input[type="password"]')) {
+                            const cText = (loginBox.innerText || '').toLowerCase();
+                            if (cText.includes('already registered') || cText.includes('existing user') || cText.includes('already have an account')) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    });
                     const joined = inputs.map(i => (i.name + ' ' + (i.placeholder || '') + ' ' + (i.id || '')).toLowerCase()).join(' ');
                     return joined.includes('name') || joined.includes('email') || joined.includes('phone') || joined.includes('resume');
                 }
