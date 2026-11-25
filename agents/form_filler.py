@@ -187,8 +187,15 @@ class FormFiller:
                 if k.lower() in text_tokens and val:
                     return (k, str(val))
 
-        # Resume file upload
+        # Cover letter - User explicitly requested to leave cover letter empty
+        if any(token in text_tokens for token in ["cover letter", "cover_letter", "coverletter"]):
+            return None
+
+        # Resume file upload (exclude cover letter file inputs)
         if field.field_type == "file" and self.resume_file_path:
+            if any(t in text_tokens for t in ["cover", "letter", "coverletter", "cl"]):
+                print(f"[form_filler] Leaving cover letter file field '{field.selector}' empty per candidate preference.")
+                return None
             return ("resume_file", self.resume_file_path)
 
         return None
@@ -211,7 +218,7 @@ class FormFiller:
 
             try:
                 if field.field_type == "file":
-                    self.page.set_input_files(field.selector, value_to_fill)
+                    self.page.set_input_files(field.selector, value_to_fill, timeout=5000)
                 elif field.field_type in ["checkbox", "radio"]:
                     self.page.check(field.selector)
                 elif field.field_type == "select":
@@ -256,6 +263,35 @@ class FormFiller:
                             self.page.fill(field.selector, clean_digits[-10:])
                         else:
                             raise fill_err
+
+                    # Special handling for City / Location autocomplete fields (e.g. Greenhouse, Lever, Workday)
+                    is_location_field = data_key in ["city", "location", "address"] or any(
+                        token in (field.name or "").lower() or token in (field.label or "").lower() or token in field.selector.lower()
+                        for token in ["location", "city"]
+                    )
+                    if is_location_field:
+                        try:
+                            self.page.wait_for_timeout(400)
+                            dropdown_selectors = [
+                                "ul.ui-autocomplete li",
+                                ".ui-menu-item",
+                                "[role='listbox'] [role='option']",
+                                ".pac-container .pac-item",
+                                ".location-item",
+                                ".select2-result",
+                                ".dropdown-menu li",
+                            ]
+                            for d_sel in dropdown_selectors:
+                                try:
+                                    sug = self.page.locator(d_sel).first
+                                    if sug.is_visible(timeout=300):
+                                        sug.click(timeout=1000)
+                                        print(f"[form_filler] Selected location autocomplete suggestion via '{d_sel}'")
+                                        break
+                                except Exception:
+                                    continue
+                        except Exception as loc_err:
+                            print(f"[form_filler] Location autocomplete note: {loc_err}")
 
                 record = FilledFieldRecord(
                     field_name=field.name,

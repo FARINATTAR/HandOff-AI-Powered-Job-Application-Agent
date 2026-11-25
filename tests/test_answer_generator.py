@@ -53,14 +53,30 @@ def test_answer_generator_context_and_formatting():
             label="Notice Period (Days)",
             selector="#notice-input",
         ),
+        FormField(
+            element_id="g-recaptcha-response-10000",
+            field_type="textarea",
+            name="g-recaptcha-response",
+            label="#g-recaptcha-response-10000",
+            selector="#g-recaptcha-response-10000",
+        ),
+        FormField(
+            element_id="cover-letter-txt",
+            field_type="textarea",
+            name="cover_letter",
+            label="Cover Letter",
+            selector="#cover-letter-txt",
+        ),
     ]
     answers_map = generator.generate_answers_for_fields(unmapped, profile)
     assert "#cover-letter" in answers_map
     assert len(answers_map["#cover-letter"]) > 10
-    # Factual fields MUST NOT be injected with generic essay sentences!
+    # Factual fields, Captcha tokens, and Cover Letter fields MUST NOT be injected with essay sentences!
     assert "#ctc-input" not in answers_map, "CTC input should never be treated as subjective question"
     assert "#addr-input" not in answers_map, "Address input should never be treated as subjective question"
     assert "#notice-input" not in answers_map, "Notice period should never be treated as subjective question"
+    assert "#g-recaptcha-response-10000" not in answers_map, "reCAPTCHA should never be treated as subjective question"
+    assert "#cover-letter-txt" not in answers_map, "Cover Letter should be left empty"
 
     # 4. Check custom AI instructions and disclosures
     profile.personal.custom_ai_instructions = "I have 3 years of building high throughput APIs in FastAPI."

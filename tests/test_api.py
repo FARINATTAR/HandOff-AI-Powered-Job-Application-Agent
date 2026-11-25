@@ -25,15 +25,32 @@ def test_get_profile():
 
 
 def test_upload_resume_api():
+    import os
     sample_text_resume = b"Jane Smith\nEmail: jane.smith@example.com\nPhone: +1-555-8899\nSkills: Python, Playwright"
     file_payload = {"file": ("test_resume.txt", io.BytesIO(sample_text_resume), "text/plain")}
 
-    res = client.post("/api/resume/upload", files=file_payload)
-    assert res.status_code == 200
-    data = res.json()
-    assert data["success"] is True
-    assert "Jane" in data["name"]
-    print("[test] Resume upload and parsing API verified successfully.")
+    backup_profile = None
+    if os.path.exists("config/resume.json"):
+        with open("config/resume.json", "r", encoding="utf-8") as f:
+            backup_profile = f.read()
+
+    try:
+        res = client.post("/api/resume/upload", files=file_payload)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert "Jane" in data["name"]
+        print("[test] Resume upload and parsing API verified successfully.")
+    finally:
+        if backup_profile:
+            with open("config/resume.json", "w", encoding="utf-8") as f:
+                f.write(backup_profile)
+        test_file = os.path.join("uploads", "test_resume.txt")
+        if os.path.exists(test_file):
+            try:
+                os.remove(test_file)
+            except Exception:
+                pass
 
 
 def test_history_api():

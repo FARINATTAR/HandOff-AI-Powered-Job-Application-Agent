@@ -214,8 +214,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Review Actions
-  document.getElementById("btn-approve").addEventListener("click", async () => {
+  const btnApprove = document.getElementById("btn-approve");
+  btnApprove.addEventListener("click", async () => {
     if (!currentJobSession) return;
+    btnApprove.disabled = true;
     applyConsole.innerText += `[agent] Submitting application in browser...\n`;
     try {
       const res = await fetch("/api/apply/submit", {
@@ -225,9 +227,16 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const data = await res.json();
       reviewCard.style.display = "none";
-      applyConsole.innerText += `[agent] Submission result: ${data.status}\n`;
+      if (data.success) {
+        applyConsole.innerText += `[agent] Submission result: ${data.status || 'submitted successfully'}\n`;
+      } else {
+        applyConsole.innerText += `[agent] Submission notice: ${data.error || data.detail || 'completed'}\n`;
+      }
+      currentJobSession = null;
     } catch (err) {
       applyConsole.innerText += `[agent] Submit error: ${err.message}\n`;
+    } finally {
+      btnApprove.disabled = false;
     }
   });
 

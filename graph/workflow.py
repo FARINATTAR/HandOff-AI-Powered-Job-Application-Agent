@@ -120,11 +120,38 @@ def node_fill_form(state: HandOffState) -> Dict[str, Any]:
     # Auto-discover resume file for file upload inputs if not specified
     resume_file = state.get("resume_file_path")
     if not resume_file and os.path.exists("uploads"):
-        files = [os.path.join("uploads", f) for f in os.listdir("uploads") if f.lower().endswith((".pdf", ".docx", ".txt"))]
-        if files:
-            files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
-            resume_file = os.path.abspath(files[0])
-            print(f"[node:fill_form] Auto-attached uploaded resume file: {resume_file}")
+        candidate_first = (profile.personal.first_name or "").lower()
+        # Find real resume files (.pdf, .docx), ignoring test / sample files
+        real_resumes = []
+        for fname in os.listdir("uploads"):
+            fn_lower = fname.lower()
+            if not fn_lower.endswith((".pdf", ".docx")):
+                continue
+            if any(bad in fn_lower for bad in ["test", "sample", "dummy"]):
+                continue
+            real_resumes.append(os.path.join("uploads", fname))
+
+        if real_resumes:
+            # Sort with preference for candidate name match, then by modification time
+            real_resumes.sort(
+                key=lambda x: (
+                    1 if candidate_first and candidate_first in os.path.basename(x).lower() else 0,
+                    os.path.getmtime(x)
+                ),
+                reverse=True
+            )
+            resume_file = os.path.abspath(real_resumes[0])
+            print(f"[node:fill_form] Auto-attached candidate resume: {resume_file}")
+        else:
+            # Fallback to any non-test resume
+            fallback_files = [
+                os.path.join("uploads", f) for f in os.listdir("uploads")
+                if not any(b in f.lower() for b in ["test", "sample", "dummy"]) and f.lower().endswith((".pdf", ".docx", ".txt"))
+            ]
+            if fallback_files:
+                fallback_files.sort(key=lambda x: os.path.getmtime(x), reverse=True)
+                resume_file = os.path.abspath(fallback_files[0])
+                print(f"[node:fill_form] Auto-attached fallback resume: {resume_file}")
 
     filler = FormFiller(agent.page, profile, resume_file_path=resume_file)
     result = filler.fill_all(raw_fields)
@@ -178,19 +205,48 @@ def route_after_review(state: HandOffState) -> str:
 
 
 def node_submit(state: HandOffState) -> Dict[str, Any]:
-    """Node: Submit the job application via detected submit button."""
+    """Node: Submit the job application via detected submit button with fallback triggers."""
     submit_btn = state.get("submit_button")
-    agent: BrowserAgent = state["browser_agent"]
+    agent: BrowserAgent = state.get("browser_agent")
 
-    if submit_btn and agent.page:
+    if not agent or not agent.page:
+        return {"status": "submit_failed", "error_message": "No active browser page"}
+
+    # Priority 1: Try detected submit button selector
+    if submit_btn:
         selector = submit_btn.get("selector")
-        print(f"[node:submit] Clicking submit button: {selector}")
+        print(f"[node:submit] Attempting primary submit button click: {selector}")
         try:
-            agent.page.click(selector)
-            return {"status": "submitted"}
+            loc = agent.page.locator(selector).last
+            if loc.is_visible(timeout=2000):
+                loc.click(timeout=3000)
+                agent.page.wait_for_timeout(2000)
+                return {"status": "submitted"}
         except Exception as e:
-            print(f"[node:submit] Submit click error: {e}")
-            return {"status": "submit_failed", "error_message": str(e)}
+            print(f"[node:submit] Primary selector click failed ({e}). Trying fallback triggers...")
+
+    # Priority 2: Intelligent text-based triggers
+    fallback_triggers = [
+        'button:has-text("Apply")',
+        'button:has-text("Submit Application")',
+        'button:has-text("Submit")',
+        'button[type="submit"]',
+        'input[type="submit"]',
+        'a[role="button"]:has-text("Apply")',
+        'div[role="button"]:has-text("Apply")',
+        'button:has-text("Send Application")',
+        'button:has-text("Complete Application")',
+    ]
+    for trigger in fallback_triggers:
+        try:
+            loc = agent.page.locator(trigger).last
+            if loc.is_visible(timeout=1000):
+                print(f"[node:submit] Found visible submit button via trigger: '{trigger}'. Clicking...")
+                loc.click(timeout=3000)
+                agent.page.wait_for_timeout(2000)
+                return {"status": "submitted"}
+        except Exception:
+            continue
 
     return {"status": "submit_skipped_no_button"}
 

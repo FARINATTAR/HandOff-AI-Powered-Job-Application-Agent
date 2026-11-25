@@ -199,13 +199,15 @@ class DOMScanner:
                                          text.includes('complete application') ||
                                          text.includes('send application');
                 if (isExplicitSubmit) {
+                    const rawText = btn.innerText ? btn.innerText.trim() : (btn.value || 'Submit Application');
                     const selector = btn.id ? `#${CSS.escape(btn.id)}` : 
-                        (btn.name ? `button[name="${CSS.escape(btn.name)}"]` : 'button[type="submit"], input[type="submit"]');
+                        (btn.name ? `button[name="${CSS.escape(btn.name)}"]` : 
+                        (btn.type === 'submit' ? 'button[type="submit"], input[type="submit"]' : `button:has-text("${rawText}")`));
                     return {
                         element_id: btn.id || 'submit_button',
                         field_type: 'button',
                         name: btn.getAttribute('name') || '',
-                        label: btn.innerText.trim() || btn.value || 'Submit Application',
+                        label: rawText,
                         placeholder: '',
                         required: false,
                         options: [],
@@ -220,13 +222,15 @@ class DOMScanner:
                 const text = (btn.innerText || btn.value || '').toLowerCase().trim();
                 const isGeneral = text.includes('submit') || text.includes('apply') || text.includes('continue') || text.includes('next');
                 if (isGeneral) {
+                    const rawText = btn.innerText ? btn.innerText.trim() : (btn.value || 'Apply');
                     const selector = btn.id ? `#${CSS.escape(btn.id)}` : 
-                        (btn.name ? `button[name="${CSS.escape(btn.name)}"]` : 'button[type="submit"], input[type="submit"]');
+                        (btn.name ? `button[name="${CSS.escape(btn.name)}"]` : 
+                        (rawText ? `button:has-text("${rawText}")` : 'button[type="submit"], input[type="submit"]'));
                     return {
                         element_id: btn.id || 'submit_button',
                         field_type: 'button',
                         name: btn.getAttribute('name') || '',
-                        label: btn.innerText.trim() || btn.value || 'Submit',
+                        label: rawText,
                         placeholder: '',
                         required: false,
                         options: [],

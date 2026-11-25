@@ -190,9 +190,67 @@ def test_form_filler_ctc_mobile_experience_education():
         agent.close()
 
 
+def test_form_filler_cover_letter_empty_and_location():
+    """Verify cover letter is skipped and location autocomplete is filled."""
+    import tempfile
+    import os
+
+    html = """
+    <html>
+    <body>
+        <form>
+            <label for="job_application_location">Location (City) *</label>
+            <input type="text" id="job_application_location" name="job_application[location]" />
+
+            <label for="resume">Resume/CV *</label>
+            <input type="file" id="resume" name="resume" />
+
+            <label for="cover_letter">Cover Letter</label>
+            <input type="file" id="cover_letter" name="cover_letter" />
+        </form>
+    </body>
+    </html>
+    """
+    agent = BrowserAgent(headless=True)
+    temp_resume = os.path.join(tempfile.gettempdir(), "sample_resume.pdf")
+    with open(temp_resume, "wb") as f:
+        f.write(b"%PDF-1.4 test")
+
+    try:
+        agent.start()
+        agent.page.set_content(html)
+
+        profile = load_resume_profile("config/resume.example.json")
+        profile.personal.location = "Pune"
+        profile.personal.city = "Pune"
+
+        scanner = DOMScanner(agent.page)
+        fields = scanner.scan_form_fields()
+
+        filler = FormFiller(agent.page, profile, resume_file_path=temp_resume)
+        result = filler.fill_all(fields)
+
+        filled_selectors = [r.selector for r in result.filled_fields]
+        assert "#job_application_location" in filled_selectors
+        assert "#resume" in filled_selectors
+        # Cover letter MUST be excluded from filled fields!
+        assert "#cover_letter" not in filled_selectors
+
+        assert agent.page.input_value("#job_application_location") == "Pune"
+        print("[test] Cover letter skipped and location filled successfully.")
+    finally:
+        agent.close()
+        if os.path.exists(temp_resume):
+            try:
+                os.remove(temp_resume)
+            except Exception:
+                pass
+
+
 if __name__ == "__main__":
     test_form_filler_matching_and_filling()
     test_form_filler_disclosures_and_select()
     test_form_filler_ctc_mobile_experience_education()
+    test_form_filler_cover_letter_empty_and_location()
 
 

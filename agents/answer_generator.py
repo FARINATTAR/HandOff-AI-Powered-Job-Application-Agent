@@ -134,6 +134,19 @@ class AnswerGenerator:
             field.element_id or ""
         ]).lower().strip()
 
+        # Bot verification / Captcha / CSRF blacklist - NEVER answer these!
+        bot_indicators = [
+            "recaptcha", "g-recaptcha", "hcaptcha", "turnstile", "cf-turnstile",
+            "captcha", "csrf", "_token", "authenticity_token", "nonce"
+        ]
+        if any(b in label_text for b in bot_indicators):
+            return False
+
+        # Strictly cover letter titled fields - Candidate requested to leave cover letter empty
+        clean_label = (field.label or "").strip().lower()
+        if clean_label in ["cover letter", "cover letter (optional)", "paste cover letter", "upload cover letter"]:
+            return False
+
         # Factual blacklist — never inject essay answers into these!
         factual_indicators = [
             "ctc", "salary", "compensation", "lpa", "inr", "usd", "amount", "pay",
@@ -154,7 +167,7 @@ class AnswerGenerator:
         # Single-line text inputs must be phrased as an open question
         question_indicators = [
             "why", "describe", "tell us", "how would you", "what makes you",
-            "cover letter", "about you", "about yourself", "summary", "reason",
+            "about you", "about yourself", "summary", "reason",
             "additional", "anything else", "explain", "motivation"
         ]
         return any(q in label_text for q in question_indicators)
