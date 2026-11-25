@@ -105,9 +105,9 @@
       </div>
 
       <div class="card">
-        <h2 class="card-title">Application Preferences (CTC, Notice, Location)</h2>
+        <h2 class="card-title">Application Preferences & Disclosures</h2>
         <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
-          These details are automatically filled whenever a job form asks for salary expectations, notice period, or location.
+          These details and disclosures are automatically filled in job application forms, salary inputs, and dropdowns.
         </p>
         <div class="grid-2">
           <div class="form-group">
@@ -134,9 +134,72 @@
             <label class="form-label" for="pref-experience">Total Experience (Years)</label>
             <input type="text" id="pref-experience" class="form-input" placeholder="e.g. 2">
           </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-work-auth">Work Authorization</label>
+            <select id="pref-work-auth" class="form-input">
+              <option value="Yes">Yes, legally authorized to work</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-sponsorship">Require Visa Sponsorship?</label>
+            <select id="pref-sponsorship" class="form-input">
+              <option value="No">No, do not require sponsorship</option>
+              <option value="Yes">Yes, require sponsorship</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-disability">Disability Status</label>
+            <select id="pref-disability" class="form-input">
+              <option value="No">No, I do not have a disability</option>
+              <option value="Yes">Yes, I have a disability</option>
+              <option value="Prefer not to say">I do not wish to answer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-veteran">Protected Veteran Status</label>
+            <select id="pref-veteran" class="form-input">
+              <option value="No">No, I am not a veteran</option>
+              <option value="Yes">Yes, I am a protected veteran</option>
+              <option value="Prefer not to say">I do not wish to answer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-relocate">Willingness to Relocate</label>
+            <select id="pref-relocate" class="form-input">
+              <option value="Yes">Yes, willing to relocate</option>
+              <option value="No">No</option>
+              <option value="Remote Only">Remote Only</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-gender">Gender Identity</label>
+            <select id="pref-gender" class="form-input">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Non-Binary">Non-Binary</option>
+              <option value="Prefer not to say">Decline to self-identify</option>
+            </select>
+          </div>
         </div>
-        <div class="action-row">
-          <button id="btn-save-prefs" class="btn btn-primary">Save Preferences</button>
+
+        <div style="margin-top: 20px;">
+          <h3 style="font-size: 14px; font-weight: 600; margin-bottom: 6px;">AI Answer Memory & Custom Context</h3>
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">
+            Provide your exact preferences or context for open-ended questions (e.g. how many years of experience, specific skills, or how you want questions answered).
+          </p>
+          <div class="form-group">
+            <label class="form-label" for="pref-ai-instructions">Custom AI Guidelines / Experience Highlights</label>
+            <textarea id="pref-ai-instructions" class="form-textarea" rows="3" placeholder="e.g. 3 years experience building Python, FastAPI and React applications. If asked about relocation, say yes. Keep answers under 2 sentences, direct and confident."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pref-custom-answers">Exact Q&amp;A Overrides (JSON key-values)</label>
+            <textarea id="pref-custom-answers" class="form-textarea" rows="3" placeholder='{"hear about this role": "LinkedIn", "willing to travel": "Yes"}'></textarea>
+          </div>
+        </div>
+
+        <div class="action-row" style="margin-top: 16px;">
+          <button id="btn-save-prefs" class="btn btn-primary">Save Preferences &amp; AI Context</button>
           <span id="prefs-status" style="font-size: 13px;"></span>
         </div>
       </div>

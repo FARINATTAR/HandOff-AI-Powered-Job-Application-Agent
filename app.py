@@ -84,6 +84,14 @@ class ProfileUpdateRequest(BaseModel):
     city: Optional[str] = None
     current_company: Optional[str] = None
     total_experience_years: Optional[str] = None
+    disability_status: Optional[str] = None
+    veteran_status: Optional[str] = None
+    work_authorization: Optional[str] = None
+    requires_sponsorship: Optional[str] = None
+    willing_to_relocate: Optional[str] = None
+    gender: Optional[str] = None
+    custom_ai_instructions: Optional[str] = None
+    custom_answers: Optional[dict] = None
 
 
 @app.post("/api/resume/update")

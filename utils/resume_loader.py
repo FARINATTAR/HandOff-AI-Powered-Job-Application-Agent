@@ -24,6 +24,16 @@ class PersonalInfo(BaseModel):
     linkedin: Optional[str] = None
     github: Optional[str] = None
     portfolio: Optional[str] = None
+    # Screening disclosures
+    disability_status: Optional[str] = "No"
+    veteran_status: Optional[str] = "No"
+    work_authorization: Optional[str] = "Yes"
+    requires_sponsorship: Optional[str] = "No"
+    willing_to_relocate: Optional[str] = "Yes"
+    gender: Optional[str] = "Prefer not to say"
+    # Custom AI context & guidance
+    custom_ai_instructions: Optional[str] = None
+    custom_answers: Optional[dict] = Field(default_factory=dict)
 
     @property
     def full_name(self) -> str:

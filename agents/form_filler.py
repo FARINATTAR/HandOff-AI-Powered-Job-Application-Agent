@@ -133,6 +133,36 @@ class FormFiller:
         if any(token in text_tokens for token in ["location", "current location"]) and p.location:
             return ("location", p.location)
 
+        # Work Authorization
+        if any(token in text_tokens for token in ["authorized to work", "legally authorized", "work authorization", "work permit", "eligible to work"]):
+            return ("work_authorization", p.work_authorization or "Yes")
+
+        # Visa Sponsorship
+        if any(token in text_tokens for token in ["require sponsorship", "need sponsorship", "visa sponsorship", "future sponsorship", "require visa"]):
+            return ("requires_sponsorship", p.requires_sponsorship or "No")
+
+        # Disability Status
+        if any(token in text_tokens for token in ["disability", "handicap", "physical or mental impairment", "self-identification of disability"]):
+            return ("disability_status", p.disability_status or "No")
+
+        # Veteran Status
+        if any(token in text_tokens for token in ["veteran", "military service", "protected veteran", "armed forces"]):
+            return ("veteran_status", p.veteran_status or "No")
+
+        # Willingness to Relocate
+        if any(token in text_tokens for token in ["willing to relocate", "open to relocate", "relocation"]):
+            return ("willing_to_relocate", p.willing_to_relocate or "Yes")
+
+        # Gender / Demographics
+        if any(token in text_tokens for token in ["gender", "identify your gender", "what is your gender"]):
+            return ("gender", p.gender or "Prefer not to say")
+
+        # Custom Q&A user memory
+        if getattr(p, "custom_answers", None):
+            for k, val in p.custom_answers.items():
+                if k.lower() in text_tokens and val:
+                    return (k, str(val))
+
         # Resume file upload
         if field.field_type == "file" and self.resume_file_path:
             return ("resume_file", self.resume_file_path)
@@ -158,8 +188,26 @@ class FormFiller:
             try:
                 if field.field_type == "file":
                     self.page.set_input_files(field.selector, value_to_fill)
-                elif field.field_type == "checkbox":
+                elif field.field_type in ["checkbox", "radio"]:
                     self.page.check(field.selector)
+                elif field.field_type == "select":
+                    # Attempt intelligent matching against dropdown options
+                    val_lower = str(value_to_fill).strip().lower()
+                    matched_opt = None
+                    if field.options:
+                        for opt in field.options:
+                            opt_clean = opt.strip().lower()
+                            # Exact match or prefix match (e.g. "No" matches "No, I do not have a disability")
+                            if val_lower == opt_clean or opt_clean.startswith(val_lower) or val_lower in opt_clean:
+                                matched_opt = opt
+                                break
+                    if matched_opt:
+                        self.page.select_option(field.selector, label=matched_opt)
+                    else:
+                        try:
+                            self.page.select_option(field.selector, label=value_to_fill)
+                        except Exception:
+                            self.page.select_option(field.selector, value=value_to_fill)
                 else:
                     self.page.fill(field.selector, value_to_fill)
 

@@ -26,18 +26,34 @@ class AnswerGenerator:
 
     def build_system_context(self, profile: ResumeProfile, job_description: Optional[str] = None) -> str:
         """Create a concise profile and JD context string for the prompt."""
+        p = profile.personal
         skills_str = ", ".join(profile.skills[:10]) if profile.skills else "Software Engineering"
-        summary = profile.summary or f"{profile.personal.full_name} is an experienced professional in software engineering."
+        summary = profile.summary or f"{p.full_name} is an experienced professional in software engineering."
         recent_role = ""
         if profile.experience:
             r = profile.experience[0]
             recent_role = f"Recent role: {r.title} at {r.company}. {r.description or ''}"
 
+        disclosures = (
+            f"Candidate Disclosures:\n"
+            f"- Disability: {p.disability_status or 'No'}\n"
+            f"- Veteran: {p.veteran_status or 'No'}\n"
+            f"- Work Authorization: {p.work_authorization or 'Yes'}\n"
+            f"- Requires Visa Sponsorship: {p.requires_sponsorship or 'No'}\n"
+            f"- Willing to Relocate: {p.willing_to_relocate or 'Yes'}\n"
+        )
+
+        custom_instructions = ""
+        if p.custom_ai_instructions:
+            custom_instructions = f"\nCandidate's Specific Instructions & Context:\n{p.custom_ai_instructions}\n"
+
         context = (
-            f"Candidate Name: {profile.personal.full_name}\n"
+            f"Candidate Name: {p.full_name}\n"
             f"Summary: {summary}\n"
             f"Key Skills: {skills_str}\n"
             f"{recent_role}\n"
+            f"{disclosures}"
+            f"{custom_instructions}"
         )
         if job_description:
             context += f"\nTarget Job Context: {job_description[:500]}\n"
@@ -45,10 +61,34 @@ class AnswerGenerator:
 
     def generate_answer(self, question: str, profile: ResumeProfile, job_description: Optional[str] = None) -> str:
         """Generate a focused, tailored answer to a single question."""
+        p = profile.personal
+        q_clean = question.strip().lower()
+
+        # Check explicit custom answers from candidate memory
+        if getattr(p, "custom_answers", None):
+            for custom_q, custom_a in p.custom_answers.items():
+                if custom_q.lower() in q_clean or q_clean in custom_q.lower():
+                    return str(custom_a)
+
+        # Quick check for standard disclosure questions
+        if any(w in q_clean for w in ["disability", "handicap", "impairment"]):
+            return p.disability_status or "No"
+        if any(w in q_clean for w in ["veteran", "military service"]):
+            return p.veteran_status or "No"
+        if any(w in q_clean for w in ["authorized to work", "work authorization", "legally authorized"]):
+            return p.work_authorization or "Yes"
+        if any(w in q_clean for w in ["require sponsorship", "need sponsorship", "visa sponsorship"]):
+            return p.requires_sponsorship or "No"
+
         context = self.build_system_context(profile, job_description)
 
         if not self.client:
             # Deterministic fallback when Gemini API key is not configured
+            if p.custom_ai_instructions:
+                return (
+                    f"With my background in {', '.join(profile.skills[:3]) if profile.skills else 'software development'}, "
+                    f"I bring practical experience that aligns with this role. {p.custom_ai_instructions[:120]}"
+                )
             return (
                 f"With my background in {', '.join(profile.skills[:3]) if profile.skills else 'software development'}, "
                 f"I am eager to contribute my technical experience to deliver high-impact results."
@@ -60,6 +100,7 @@ class AnswerGenerator:
             f"Question: {question}\n\n"
             "Requirements for the answer:\n"
             "- Write in the first person ('I', 'my') representing the candidate.\n"
+            "- Follow the Candidate's Specific Instructions strictly if provided above.\n"
             "- Keep it strictly professional, concise, and between 2 to 3 sentences.\n"
             "- Directly reference the candidate's actual skills or experience.\n"
             "- Do NOT include bullet points, markdown quotes, greetings, or sign-offs.\n"

@@ -70,6 +70,18 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("pref-location").value = p.city || p.location || "";
         document.getElementById("pref-company").value = p.current_company || "";
         document.getElementById("pref-experience").value = p.total_experience_years || "";
+        if (document.getElementById("pref-work-auth")) {
+          document.getElementById("pref-work-auth").value = p.work_authorization || "Yes";
+          document.getElementById("pref-sponsorship").value = p.requires_sponsorship || "No";
+          document.getElementById("pref-disability").value = p.disability_status || "No";
+          document.getElementById("pref-veteran").value = p.veteran_status || "No";
+          document.getElementById("pref-relocate").value = p.willing_to_relocate || "Yes";
+          document.getElementById("pref-gender").value = p.gender || "Prefer not to say";
+          document.getElementById("pref-ai-instructions").value = p.custom_ai_instructions || "";
+          document.getElementById("pref-custom-answers").value = (p.custom_answers && Object.keys(p.custom_answers).length > 0)
+            ? JSON.stringify(p.custom_answers, null, 2)
+            : "";
+        }
       }
     } catch (err) {
       preview.innerHTML = `<p style="color: var(--danger);">Failed to load profile: ${err.message}</p>`;
@@ -370,6 +382,17 @@ document.addEventListener("DOMContentLoaded", () => {
   if (btnSavePrefs) {
     btnSavePrefs.addEventListener("click", async () => {
       prefsStatus.innerHTML = '<span style="color: var(--accent);">Saving preferences...</span>';
+      let parsedCustomAnswers = {};
+      const customAnswersRaw = document.getElementById("pref-custom-answers") ? document.getElementById("pref-custom-answers").value.trim() : "";
+      if (customAnswersRaw) {
+        try {
+          parsedCustomAnswers = JSON.parse(customAnswersRaw);
+        } catch (e) {
+          prefsStatus.innerHTML = '<span style="color: var(--danger);">Invalid JSON in Custom Q&A Overrides!</span>';
+          return;
+        }
+      }
+
       const payload = {
         current_ctc: document.getElementById("pref-current-ctc").value.trim(),
         expected_ctc: document.getElementById("pref-expected-ctc").value.trim(),
@@ -378,6 +401,14 @@ document.addEventListener("DOMContentLoaded", () => {
         city: document.getElementById("pref-location").value.trim(),
         current_company: document.getElementById("pref-company").value.trim(),
         total_experience_years: document.getElementById("pref-experience").value.trim(),
+        work_authorization: document.getElementById("pref-work-auth") ? document.getElementById("pref-work-auth").value : "Yes",
+        requires_sponsorship: document.getElementById("pref-sponsorship") ? document.getElementById("pref-sponsorship").value : "No",
+        disability_status: document.getElementById("pref-disability") ? document.getElementById("pref-disability").value : "No",
+        veteran_status: document.getElementById("pref-veteran") ? document.getElementById("pref-veteran").value : "No",
+        willing_to_relocate: document.getElementById("pref-relocate") ? document.getElementById("pref-relocate").value : "Yes",
+        gender: document.getElementById("pref-gender") ? document.getElementById("pref-gender").value : "Prefer not to say",
+        custom_ai_instructions: document.getElementById("pref-ai-instructions") ? document.getElementById("pref-ai-instructions").value.trim() : "",
+        custom_answers: parsedCustomAnswers,
       };
       try {
         const res = await fetch("/api/resume/update", {

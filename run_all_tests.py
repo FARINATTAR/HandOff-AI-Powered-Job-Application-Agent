@@ -29,6 +29,7 @@ def run_all() -> None:
         ("Universal Resume Parser", tests.test_resume_parser.test_resume_parser_latex_and_text),
         ("DOM Scanner Detection", tests.test_scanner.test_dom_scanner_detection),
         ("Form Filler Mapping", tests.test_filler.test_form_filler_matching_and_filling),
+        ("Form Filler Disclosures & Dropdowns", tests.test_filler.test_form_filler_disclosures_and_select),
         ("Answer Generator Context & Answers", tests.test_answer_generator.test_answer_generator_context_and_formatting),
         ("Vision Deduplication Merge", tests.test_vision.test_vision_field_merge_and_deduplication),
         ("Vision File Error Handling", tests.test_vision.test_vision_file_not_found),

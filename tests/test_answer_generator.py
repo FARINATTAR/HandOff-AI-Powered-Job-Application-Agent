@@ -62,6 +62,21 @@ def test_answer_generator_context_and_formatting():
     assert "#addr-input" not in answers_map, "Address input should never be treated as subjective question"
     assert "#notice-input" not in answers_map, "Notice period should never be treated as subjective question"
 
+    # 4. Check custom AI instructions and disclosures
+    profile.personal.custom_ai_instructions = "I have 3 years of building high throughput APIs in FastAPI."
+    profile.personal.custom_answers = {"hear about this role": "LinkedIn Jobs"}
+    profile.personal.disability_status = "No"
+
+    context_custom = generator.build_system_context(profile)
+    assert "Disability: No" in context_custom
+    assert "3 years of building high throughput APIs" in context_custom
+
+    ans_custom = generator.generate_answer("How did you hear about this role?", profile)
+    assert ans_custom == "LinkedIn Jobs"
+
+    ans_disability = generator.generate_answer("Do you have a physical disability?", profile)
+    assert ans_disability == "No"
+
     print("[test] Answer generator test passed successfully.")
 
 
